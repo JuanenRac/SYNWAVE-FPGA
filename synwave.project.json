@@ -1,0 +1,22 @@
+{
+  "schema_version": "1.0",
+  "ecosystem": "SYNWAVE",
+  "name": "SYNWAVE-FPGA",
+  "version": "0.0.1",
+  "role": "Real-time signal processing and hardware guards",
+  "stack": "SystemVerilog",
+  "technologies": [
+    "SystemVerilog",
+    "Icarus",
+    "Artix-7"
+  ],
+  "deployment_target": "Artix-7 class FPGA",
+  "maturity": "scaffolding",
+  "evidence": "none",
+  "hardware_bound": true,
+  "family": "Signal chain",
+  "parent": "SYNWAVE-CORE",
+  "native_version": "0.0.1",
+  "build": "iverilog and vvp on rtl/ and tb/",
+  "notes": "Repository skeleton. Transmit guard in SystemVerilog with a simulation testbench. Nothing has run on SYNWAVE hardware."
+}
