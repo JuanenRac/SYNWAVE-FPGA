@@ -1,6 +1,6 @@
 // =============================================================================
 // SYNWAVE - rtl/synwave_tx_guard.sv
-// Copyright (C) 2026 JuanenRac (Electro Hobby 3D)
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 // CERN-OHL-S-2.0 - see LICENSE
 // =============================================================================
 `timescale 1ns / 1ps
