@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- The transmit guard now latches: after a lost interlock, a lost clock lock, a disarm or a reset, `tx_enable` stays off until, with every cause gone, `armed` is seen at 0 and raised again. It no longer comes back by itself. Losing any of these drops the output without waiting for the clock, so a stopped clock does not hold it on, and the inputs are synchronised. Regression cases in the testbench, in simulation only. A clock that stops while the lock signal stays high is still not detected.
+
 ### Changed
 
 - The project manifest now declares `evidence: simulator`: the transmit guard is simulated at register-transfer level with Icarus Verilog in CI (reset, every condition, open interlock, disarmed, unblocked clock). The board has not been validated and the project stays hardware bound; maturity stays scaffolding.
@@ -13,7 +17,7 @@ All notable changes to this project are documented here.
 
 ### Known limitations
 
-- The transmit guard (`rtl/synwave_tx_guard.sv`) does not latch: an open interlock drops `tx_enable` at once, but while `armed` stays high the output comes back on its own when the interlock closes again (and, in the same way, when a lost clock lock returns).
+- The transmit guard does not detect a clock that stops while `clock_locked` stays high; that needs a second clock or an external hardware inhibit.
 
 ## [0.0.1]
 

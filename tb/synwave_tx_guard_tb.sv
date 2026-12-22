@@ -7,6 +7,7 @@
 
 module synwave_tx_guard_tb;
     logic clk = 1'b0;
+    logic clock_runs = 1'b1;
     logic rst_n = 1'b0;
     logic armed = 1'b0;
     logic interlock_closed = 1'b0;
@@ -15,10 +16,23 @@ module synwave_tx_guard_tb;
 
     synwave_tx_guard dut (.clk(clk), .rst_n(rst_n), .armed(armed), .interlock_closed(interlock_closed), .clock_locked(clock_locked), .tx_enable(tx_enable));
 
-    always #5 clk = ~clk;
+    always #5 if (clock_runs) clk = ~clk;
 
     task check(input logic expected, input string what);
         if (tx_enable !== expected) $fatal(1, "%s: tx_enable is %b", what, tx_enable);
+    endtask
+
+    // Inputs change between rising edges.
+    task cycles(input int count);
+        repeat (count) @(negedge clk);
+    endtask
+
+    // A full arm sequence: request down long enough to be seen, then up.
+    task arm_again;
+        armed = 1'b0;
+        cycles(4);
+        armed = 1'b1;
+        cycles(4);
     endtask
 
     initial begin
@@ -26,16 +40,83 @@ module synwave_tx_guard_tb;
         interlock_closed = 1'b1;
         clock_locked = 1'b1;
         #12 check(1'b0, "in reset");
+
+        cycles(1);
         rst_n = 1'b1;
-        #10 check(1'b1, "every condition met");
+        cycles(10);
+        check(1'b0, "armed already high out of reset");
+        arm_again;
+        check(1'b1, "every condition met and a fresh arm");
+
         interlock_closed = 1'b0;
         #1 check(1'b0, "interlock opened");
         interlock_closed = 1'b1;
-        armed = 1'b0;
-        #10 check(1'b0, "disarmed");
-        armed = 1'b1;
+        cycles(10);
+        check(1'b0, "interlock closed again with the arm request still up");
+        arm_again;
+        check(1'b1, "fresh arm after the interlock");
+
         clock_locked = 1'b0;
-        #10 check(1'b0, "clock not locked");
+        #1 check(1'b0, "clock lock lost");
+        clock_locked = 1'b1;
+        cycles(10);
+        check(1'b0, "clock locked again with the arm request still up");
+        arm_again;
+        check(1'b1, "fresh arm after the clock lock");
+
+        interlock_closed = 1'b0;
+        #1 interlock_closed = 1'b1;
+        #1 check(1'b0, "a short interlock glitch between clock edges");
+        cycles(10);
+        check(1'b0, "the glitch stays latched");
+
+        // Arm toggled while a cause is present does not count.
+        interlock_closed = 1'b0;
+        arm_again;
+        interlock_closed = 1'b1;
+        cycles(10);
+        check(1'b0, "arm request raised while the interlock was open");
+        arm_again;
+        check(1'b1, "fresh arm once the cause is gone");
+
+        armed = 1'b0;
+        #1 check(1'b0, "disarmed");
+        armed = 1'b1;
+        cycles(10);
+        check(1'b0, "a disarm pulse too short to be seen does not rearm");
+        arm_again;
+        check(1'b1, "armed again");
+
+        // With the clock stopped, every loss still drops the output and stays latched.
+        clock_runs = 1'b0;
+        #20 check(1'b1, "clock stopped, nothing else changed");
+        clock_locked = 1'b0;
+        #1 check(1'b0, "clock lock lost with the clock stopped");
+        clock_locked = 1'b1;
+        #1 check(1'b0, "clock lock back with the clock stopped");
+        clock_runs = 1'b1;
+        cycles(10);
+        check(1'b0, "clock back with the arm request still up");
+        arm_again;
+        check(1'b1, "fresh arm after the clock stopped");
+
+        clock_runs = 1'b0;
+        #20 armed = 1'b0;
+        #1 check(1'b0, "disarmed with the clock stopped");
+        armed = 1'b1;
+        #1 check(1'b0, "arm request back with the clock stopped");
+        clock_runs = 1'b1;
+        cycles(10);
+        check(1'b0, "no rearm from a change the clock never saw");
+        arm_again;
+        check(1'b1, "armed once more");
+
+        rst_n = 1'b0;
+        #1 check(1'b0, "reset");
+        rst_n = 1'b1;
+        cycles(10);
+        check(1'b0, "reset released with the arm request still up");
+
         $display("synwave_tx_guard: PASS");
         $finish;
     end
