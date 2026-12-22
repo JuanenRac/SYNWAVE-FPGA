@@ -63,3 +63,26 @@ Losing the reference clears REF_STATUS bit 1 and leaves the OCXO where it was. O
 | `RF_CHAIN_STATE` | MUTE_FEEDBACK bits 3, 4 and 5 |
 
 The position of the OCXO tuning (`CLOCK_OCXO_TUNE`) is set outside the FPGA and has no register here.
+
+## Control register bank (SWCTRL ABI 0.1, proposed)
+
+RTL: `rtl/synwave_swctrl_regs.sv` (AXI4-Lite). Testbench: `tb/synwave_swctrl_regs_tb.sv`. It is not yet joined with the read-only registers above.
+
+| Offset | Name | Access | Reset |
+|---:|---|---|---|
+| 0x00 | ID_MAGIC | RO | 0x53594E57 (`SYNW`) |
+| 0x04 | ABI_VERSION | RO | 0x00000001 (major 0, minor 1) |
+| 0x08 | FPGA_BUILD_ID | RO | set at build |
+| 0x0C | CAPABILITIES | RO | 0 |
+| 0x10 | STATUS | RO | 0x00000040: bit 0 FPGA ready, 1 host seen, 2 clock lock, 3 DAC ready, 4 fault active, 5 RF armed (always 0), 6 mute asserted (always 1) |
+| 0x14 | FAULT_STICKY | RO, write 1 to clear | bit 0: a fault was active. A fault still present wins over the clear |
+| 0x18 | HOST_HEARTBEAT | RW | stored only; nothing expires yet |
+| 0x1C | HOST_GENERATION | RO | 0 |
+| 0x20 | CONTROL | WO | does nothing |
+| 0x24 | CONTROL_KEY | WO | does nothing |
+| 0x28 | RF_STATE | RO | 0 (disarmed) |
+| 0x2C | LAST_REJECT | RO | 0 |
+
+## Mute check
+
+`rtl/synwave_mute_check.sv`: silence needs the mute order, the permission absent and a valid silent detector. A disagreement longer than `DEADLINE_CYCLES` latches `mismatch`, which clears only with a new rise of the acknowledge while the three agree.

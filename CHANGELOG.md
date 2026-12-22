@@ -11,6 +11,8 @@ All notable changes to this project are documented here.
 
 ### Added
 
+- Mute check (`rtl/synwave_mute_check.sv`): compares the mute order with the permission chain and the RF detector and latches a mismatch after a deadline; it clears only with a new acknowledge once they agree. It only observes and is not wired to the transmit guard. Testbench, in simulation only.
+- Control register bank SWCTRL ABI 0.1 behind AXI4-Lite (`rtl/synwave_swctrl_regs.sv`): identity, status, sticky fault and host heartbeat; RF always disarmed and muted, control writes do nothing. Testbench, in simulation only; not a PCIe endpoint.
 - Read-only registers MUTE_FEEDBACK (0x5C: mute requested and read back, validity, permission loop, latched cut, permission present), REF_STATUS (0x68) and REF_ERROR (0x6C), described in `docs/REGISTER_MAP.md`. In simulation only, not connected to a control register bank or to pins.
 - Measurement of an external 10 MHz against the OCXO clock and presence of an external 1PPS. The external reference only serves to discipline the OCXO: the design switches no clock, and a lost, stopped or out-of-range reference is never shown as valid.
 

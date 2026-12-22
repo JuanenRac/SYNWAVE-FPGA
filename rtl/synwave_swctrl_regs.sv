@@ -1,0 +1,124 @@
+// =============================================================================
+// SYNWAVE - rtl/synwave_swctrl_regs.sv
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// CERN-OHL-S-2.0 - see LICENSE
+// =============================================================================
+`timescale 1ns / 1ps
+
+// Control register bank SWCTRL ABI 0.1 (proposed) behind AXI4-Lite. There is no transmit control in this ABI: RF_STATE
+// always reads disarmed, the mute status bit always reads 1 and the writes to the control registers do nothing. Only the
+// host heartbeat is stored and the sticky fault is cleared by writing 1. Write data and strobes are taken at the W
+// handshake, so AW and W may arrive in any order. Each status input has its own two flip-flops: the bits are independent.
+// Not a PCIe endpoint; checked in simulation only.
+module synwave_swctrl_regs #(
+    parameter logic [31:0] FPGA_BUILD_ID = 32'h0000_0000,
+    parameter logic [31:0] CAPABILITIES  = 32'h0000_0000
+) (
+    input  logic        s_axi_aclk,
+    input  logic        s_axi_aresetn,
+    input  logic [11:0] s_axi_awaddr,
+    input  logic        s_axi_awvalid,
+    output logic        s_axi_awready,
+    input  logic [31:0] s_axi_wdata,
+    input  logic [3:0]  s_axi_wstrb,
+    input  logic        s_axi_wvalid,
+    output logic        s_axi_wready,
+    output logic [1:0]  s_axi_bresp,
+    output logic        s_axi_bvalid,
+    input  logic        s_axi_bready,
+    input  logic [11:0] s_axi_araddr,
+    input  logic        s_axi_arvalid,
+    output logic        s_axi_arready,
+    output logic [31:0] s_axi_rdata,
+    output logic [1:0]  s_axi_rresp,
+    output logic        s_axi_rvalid,
+    input  logic        s_axi_rready,
+    input  logic        fpga_ready,
+    input  logic        host_seen,
+    input  logic        clock_lock,
+    input  logic        dac_ready,
+    input  logic        fault_active
+);
+    localparam logic [31:0] ID_MAGIC = 32'h5359_4E57; // "SYNW"
+
+    function automatic [31:0] merge_strb(input [31:0] old_value, input [31:0] new_value, input [3:0] strobe);
+        integer i;
+        begin
+            merge_strb = old_value;
+            for (i = 0; i < 4; i = i + 1)
+                if (strobe[i]) merge_strb[i*8 +: 8] = new_value[i*8 +: 8];
+        end
+    endfunction
+
+    logic        aw_seen, w_seen;
+    logic [11:0] awaddr_q;
+    logic [31:0] wdata_q;
+    logic [3:0]  wstrb_q;
+    logic [31:0] heartbeat_q, fault_sticky_q;
+    // {fault_active, dac_ready, clock_lock, host_seen, fpga_ready} = STATUS bits 4..0.
+    logic [4:0]  status_meta, status_sync;
+
+    // Bit 6 (mute asserted) is always 1 and bit 5 (RF armed) always 0.
+    wire [31:0] status_word = {25'd0, 1'b1, 1'b0, status_sync};
+    wire [31:0] fault_set = {31'd0, status_sync[4]};
+    wire        write_fire = aw_seen && w_seen && !s_axi_bvalid;
+    wire [31:0] fault_clear = (write_fire && awaddr_q == 12'h014) ? merge_strb(32'd0, wdata_q, wstrb_q) : 32'd0;
+
+    assign s_axi_awready = !aw_seen && !s_axi_bvalid;
+    assign s_axi_wready = !w_seen && !s_axi_bvalid;
+    assign s_axi_bresp = 2'b00;
+    assign s_axi_arready = !s_axi_rvalid;
+    assign s_axi_rresp = 2'b00;
+
+    always_ff @(posedge s_axi_aclk) begin
+        if (!s_axi_aresetn) begin
+            aw_seen <= 1'b0;
+            w_seen <= 1'b0;
+            awaddr_q <= 12'd0;
+            wdata_q <= 32'd0;
+            wstrb_q <= 4'd0;
+            heartbeat_q <= 32'd0;
+            fault_sticky_q <= 32'd0;
+            status_meta <= 5'd0;
+            status_sync <= 5'd0;
+            s_axi_bvalid <= 1'b0;
+            s_axi_rvalid <= 1'b0;
+            s_axi_rdata <= 32'd0;
+        end else begin
+            status_meta <= {fault_active, dac_ready, clock_lock, host_seen, fpga_ready};
+            status_sync <= status_meta;
+            // A fault that is still present, or arrives with the clear, wins.
+            fault_sticky_q <= (fault_sticky_q & ~fault_clear) | fault_set;
+            if (s_axi_awvalid && s_axi_awready) begin
+                awaddr_q <= s_axi_awaddr;
+                aw_seen <= 1'b1;
+            end
+            if (s_axi_wvalid && s_axi_wready) begin
+                wdata_q <= s_axi_wdata;
+                wstrb_q <= s_axi_wstrb;
+                w_seen <= 1'b1;
+            end
+            if (write_fire) begin
+                if (awaddr_q == 12'h018) heartbeat_q <= merge_strb(heartbeat_q, wdata_q, wstrb_q);
+                s_axi_bvalid <= 1'b1;
+                aw_seen <= 1'b0;
+                w_seen <= 1'b0;
+            end
+            if (s_axi_bvalid && s_axi_bready) s_axi_bvalid <= 1'b0;
+            if (s_axi_arvalid && s_axi_arready) begin
+                case (s_axi_araddr)
+                    12'h000: s_axi_rdata <= ID_MAGIC;
+                    12'h004: s_axi_rdata <= 32'h0000_0001; // major 0, minor 1
+                    12'h008: s_axi_rdata <= FPGA_BUILD_ID;
+                    12'h00C: s_axi_rdata <= CAPABILITIES;
+                    12'h010: s_axi_rdata <= status_word;
+                    12'h014: s_axi_rdata <= fault_sticky_q;
+                    12'h018: s_axi_rdata <= heartbeat_q;
+                    default: s_axi_rdata <= 32'd0; // generation, control, RF_STATE (disarmed), last reject
+                endcase
+                s_axi_rvalid <= 1'b1;
+            end
+            if (s_axi_rvalid && s_axi_rready) s_axi_rvalid <= 1'b0;
+        end
+    end
+endmodule
