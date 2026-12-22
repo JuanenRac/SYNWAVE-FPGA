@@ -11,6 +11,10 @@ All notable changes to this project are documented here.
 - README (eight languages): SYNWAVE-UPDATER added to the related repositories.
 - The workflows use the newer pinned versions of the actions they call.
 
+### Known limitations
+
+- The transmit guard (`rtl/synwave_tx_guard.sv`) does not latch: an open interlock drops `tx_enable` at once, but while `armed` stays high the output comes back on its own when the interlock closes again (and, in the same way, when a lost clock lock returns).
+
 ## [0.0.1]
 
 - Repository skeleton: Transmit guard in SystemVerilog with a simulation testbench.
