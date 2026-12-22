@@ -11,6 +11,7 @@ All notable changes to this project are documented here.
 
 ### Added
 
+- Holdover guard (`rtl/synwave_holdover_guard.sv`): blocks arming a DAB or single-frequency profile without the external reference and keeps its own count of the time without it, cutting a grace time after the limit (30 days FM, 7 days DAB). A stored count loaded after a restart only raises it. Testbench, in simulation only; not wired to the transmit guard.
 - Mute check (`rtl/synwave_mute_check.sv`): compares the mute order with the permission chain and the RF detector and latches a mismatch after a deadline; it clears only with a new acknowledge once they agree. It only observes and is not wired to the transmit guard. Testbench, in simulation only.
 - Control register bank SWCTRL ABI 0.1 behind AXI4-Lite (`rtl/synwave_swctrl_regs.sv`): identity, status, sticky fault and host heartbeat; RF always disarmed and muted, control writes do nothing. Testbench, in simulation only; not a PCIe endpoint.
 - Read-only registers MUTE_FEEDBACK (0x5C: mute requested and read back, validity, permission loop, latched cut, permission present), REF_STATUS (0x68) and REF_ERROR (0x6C), described in `docs/REGISTER_MAP.md`. In simulation only, not connected to a control register bank or to pins.

@@ -34,7 +34,32 @@ module synwave_swctrl_regs_tb;
     integer      failures = 0;
     integer      offset;
 
-    synwave_swctrl_regs #(.FPGA_BUILD_ID(32'h1234_5678)) dut (.*);
+    synwave_swctrl_regs #(.FPGA_BUILD_ID(32'h1234_5678)) dut (
+        .s_axi_aclk(s_axi_aclk),
+        .s_axi_aresetn(s_axi_aresetn),
+        .s_axi_awaddr(s_axi_awaddr),
+        .s_axi_awvalid(s_axi_awvalid),
+        .s_axi_awready(s_axi_awready),
+        .s_axi_wdata(s_axi_wdata),
+        .s_axi_wstrb(s_axi_wstrb),
+        .s_axi_wvalid(s_axi_wvalid),
+        .s_axi_wready(s_axi_wready),
+        .s_axi_bresp(s_axi_bresp),
+        .s_axi_bvalid(s_axi_bvalid),
+        .s_axi_bready(s_axi_bready),
+        .s_axi_araddr(s_axi_araddr),
+        .s_axi_arvalid(s_axi_arvalid),
+        .s_axi_arready(s_axi_arready),
+        .s_axi_rdata(s_axi_rdata),
+        .s_axi_rresp(s_axi_rresp),
+        .s_axi_rvalid(s_axi_rvalid),
+        .s_axi_rready(s_axi_rready),
+        .fpga_ready(fpga_ready),
+        .host_seen(host_seen),
+        .clock_lock(clock_lock),
+        .dac_ready(dac_ready),
+        .fault_active(fault_active)
+    );
 
     always #5 s_axi_aclk = ~s_axi_aclk;
 

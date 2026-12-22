@@ -20,7 +20,17 @@ module synwave_mute_check_tb;
     integer failures = 0;
     integer reading;
 
-    synwave_mute_check #(.DEADLINE_CYCLES(DEADLINE)) dut (.*);
+    synwave_mute_check #(.DEADLINE_CYCLES(DEADLINE)) dut (
+        .clk(clk),
+        .rst_n(rst_n),
+        .mute_requested(mute_requested),
+        .mute_fb(mute_fb),
+        .permit_fb(permit_fb),
+        .fb_valid(fb_valid),
+        .fault_ack(fault_ack),
+        .confirmed(confirmed),
+        .mismatch(mismatch)
+    );
 
     always #5 clk = ~clk;
 
