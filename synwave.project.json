@@ -12,7 +12,7 @@
   ],
   "deployment_target": "Artix-7 class FPGA",
   "maturity": "scaffolding",
-  "evidence": "none",
+  "evidence": "simulator",
   "hardware_bound": true,
   "family": "Signal chain",
   "parent": "SYNWAVE-CORE",
