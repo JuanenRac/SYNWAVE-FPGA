@@ -11,6 +11,8 @@ The sample rates and levels of the testbenches are example values for the simula
 
 ## FM multiplex chain
 
+**This chain is only a reference bench.** In the equipment the FM processing and the multiplex (MPX) run in software (SYNWAVE-ENCODER and SYNWAVE-MUX); this logic is not part of the signal path of the equipment.
+
 `rtl/synwave_fm_chain.sv`, one sample rate from end to end (456 kHz in the testbench), samples of 16 bits where 32767 is the maximum deviation.
 
 | Block | File | What it does |

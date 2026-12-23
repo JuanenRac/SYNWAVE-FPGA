@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- `docs/DSP.md` says that the FM/MPX chain is only a reference bench, in simulation: in the equipment FM/MPX runs in software.
+
 ### Added
 
 - Frame release for a single frequency network (`rtl/synwave_sfn_release.sv`): a sample counter, 1PPS capture and checking, the delay of the site, late and early frames, holdover and a latched cut that only a new order clears. Its testbench runs in the "DSP simulation" workflow. In simulation only; not wired to the transmit guard.
