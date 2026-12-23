@@ -60,6 +60,10 @@ SYNWAVE is a digital FM (87-108 MHz) and DAB (174-230 MHz) transmitter and excit
 
 It receives registers from SYNWAVE-CONTROL. There are no pin constraints or bitstreams, and the feasibility of the chosen links has not been shown.
 
+### FM/MPX: reference bench only
+
+The FM/MPX chain in this FPGA design is only a reference bench, in simulation. In the equipment FM/MPX runs in software (SYNWAVE-ENCODER and SYNWAVE-MUX); this logic is not part of the signal path of the equipment.
+
 ## 🔧 What is here today
 
 A transmit guard in SystemVerilog that is off after reset, with a testbench that runs in simulation. It also has a first FM chain (pre-emphasis, stereo multiplex with pilot, RDS injection, deviation limit with an optional audio limiter and an FM modulator at complex baseband) and a DAB mode I OFDM modulator, without channel coding, time interleaving or TII. Both are compared with host models and exist in simulation only: not synthesised or timed, not wired to the transmit guard and without pins. It also has a mute check, a read-only register bank, the measurement of an external reference and a holdover guard. The transmit guard latches, and arming alone does not enable the output. All of it in simulation only. A frame release block for single frequency networks is simulated too, not wired to the transmit guard.
