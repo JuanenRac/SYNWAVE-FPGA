@@ -39,3 +39,7 @@ jobs:
           sudo apt-get install --yes iverilog
       - name: Run the bench
         run: python tb/run_dsp_sim.py
+      - name: Frame release of a single frequency network
+        run: |
+          iverilog -g2012 -Wall -o sfn_release_tb.vvp rtl/synwave_sfn_release.sv tb/synwave_sfn_release_tb.sv
+          vvp -N sfn_release_tb.vvp
