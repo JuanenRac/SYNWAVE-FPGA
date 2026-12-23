@@ -4,15 +4,15 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
-- README (eight languages): describe the FM multiplex chain and the DAB OFDM modulator, both in simulation only.
+## [0.0.1] - First release
 
 ### Fixed
 
 - The transmit guard now latches: after a lost interlock, a lost clock lock, a disarm or a reset, `tx_enable` stays off until, with every cause gone, `armed` is seen at 0 and raised again, followed by a new command. It no longer comes back by itself. Losing any of these drops the output without waiting for the clock, so a stopped clock does not hold it on, and the inputs are synchronised. Regression cases in the testbench, in simulation only. A clock that stops while the lock signal stays high is still not detected.
 
-
 ### Added
 
+- Repository skeleton: Transmit guard in SystemVerilog with a simulation testbench.
 - FM multiplex chain (`rtl/synwave_fm_chain.sv` and its blocks): pre-emphasis, stereo multiplex with pilot, RDS injection, deviation limit and an FM modulator at complex baseband, muted unless `tx_enable` is set. Its testbench compares it bit for bit with a host model and the output is measured against floating-point figures. In simulation only; see `docs/DSP.md`.
 - DAB transmission mode I OFDM modulator (`rtl/synwave_dab_ofdm.sv`): null and phase reference symbols, frequency interleaving, differential modulation, inverse FFT and guard interval. A whole frame is compared sample by sample with a floating-point host model (at most 2 LSB) and demodulated back to its bits. No channel coding, time interleaving or TII. In simulation only.
 - Simulation bench `tb/run_dsp_sim.py` with its host models and 7 model tests, run by the new "DSP simulation" workflow.
@@ -24,6 +24,7 @@ All notable changes to this project are documented here.
 
 ### Changed
 
+- README (eight languages): describe the FM multiplex chain and the DAB OFDM modulator, both in simulation only.
 - Arming no longer enables transmission: the transmit guard has a new input, `tx_cmd`. Armed means muted; `tx_enable` rises only on a command seen at 0 after arming and then raised. A command already high out of reset or at the moment of arming does nothing, and dropping it mutes at once without disarming. In simulation only.
 - The project manifest now declares `evidence: simulator`: the transmit guard is simulated at register-transfer level with Icarus Verilog in CI (reset, every condition, open interlock, disarmed, unblocked clock). The board has not been validated and the project stays hardware bound; maturity stays scaffolding.
 - The name and e-mail of the author are now in the file headers and in an author section of the README in the eight languages.
@@ -33,8 +34,3 @@ All notable changes to this project are documented here.
 ### Known limitations
 
 - The transmit guard does not detect a clock that stops while `clock_locked` stays high; that needs a second clock or an external hardware inhibit.
-- The transmit guard (`rtl/synwave_tx_guard.sv`) does not latch: an open interlock drops `tx_enable` at once, but while `armed` stays high the output comes back on its own when the interlock closes again (and, in the same way, when a lost clock lock returns).
-
-## [0.0.1]
-
-- Repository skeleton: Transmit guard in SystemVerilog with a simulation testbench.
