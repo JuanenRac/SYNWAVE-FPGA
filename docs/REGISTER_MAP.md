@@ -63,3 +63,17 @@ Losing the reference clears REF_STATUS bit 1 and leaves the OCXO where it was. O
 | `RF_CHAIN_STATE` | MUTE_FEEDBACK bits 3, 4 and 5 |
 
 The position of the OCXO tuning (`CLOCK_OCXO_TUNE`) is set outside the FPGA and has no register here.
+
+## Control register bank
+
+RTL: `rtl/synwave_swctrl_regs.sv` (AXI4-Lite). Testbench: `tb/synwave_swctrl_regs_tb.sv`. It is not yet joined with the read-only registers above. It has no transmit control: the RF state reads disarmed, the mute bit reads 1 and no write arms or unmutes.
+
+The map of a unit is not in this repository: offsets, identity, version and bit positions are parameters of the module, given at build time from a private file. The defaults are invented examples.
+
+## Mute check
+
+`rtl/synwave_mute_check.sv`: silence needs the mute order, the permission absent and a valid silent detector. A disagreement longer than `DEADLINE_CYCLES` latches `mismatch`, which clears only with a new rise of the acknowledge while the three agree. Left at zero, a disagreement latches at once.
+
+## Holdover guard
+
+`rtl/synwave_holdover_guard.sv`: a back-up of the software limit with its own count, fed by a one-second tick and the validity of the external reference. It has no register yet; the software passes the stored count in with `load`. Its times are parameters given at build time; left at zero it blocks arming and cuts. It only takes away: it never gives permission.

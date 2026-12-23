@@ -4,3 +4,6 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 vvp -N tx_guard_tb.vvp
 vvp -N status_regs_tb.vvp
+vvp -N mute_check_tb.vvp
+vvp -N swctrl_regs_tb.vvp
+vvp -N holdover_guard_tb.vvp
