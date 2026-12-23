@@ -29,9 +29,10 @@ module synwave_sfn_release_tb;
     integer      seed = 1234;
     integer      failures = 0;
     logic        pps_on = 1'b1;
+    logic        glitch = 1'b0;    // an extra edge that only the near site sees
 
     synwave_sfn_release #(.SAMPLES_PER_SECOND(SECOND), .PPS_TOL(TOL), .LOCK_PPS(3), .HOLDOVER_S(4), .HORIZON(500)) near_site (
-        .clk(clk), .rst_n(rst_n), .pps_in(pps), .rearm(rearm), .site_delay(32'd5),
+        .clk(clk), .rst_n(rst_n), .pps_in(pps | glitch), .rearm(rearm), .site_delay(32'd5),
         .frame_valid(frame_valid), .target_sample(target), .frame_ready(ready_a), .frame_start(start_a),
         .sample_count(count_a), .pps_sample(pps_at_a), .locked(locked_a), .holdover(holdover_a), .cut(cut_a),
         .late_frames(late_a), .early_frames(early_a)
@@ -130,11 +131,10 @@ module synwave_sfn_release_tb;
 
         // A repeated edge in the middle of a second.
         @(negedge pps) repeat (60) @(negedge clk);
-        force near_site.pps_in = 1'b1;
+        glitch = 1'b1;
         repeat (4) @(negedge clk);
-        force near_site.pps_in = 1'b0;
+        glitch = 1'b0;
         repeat (4) @(negedge clk);
-        release near_site.pps_in;
         check(!locked_a && holdover_a && !cut_a, "a repeated edge takes the lock and holds over");
         check(locked_b, "the other site keeps its own");
         seconds(3);
