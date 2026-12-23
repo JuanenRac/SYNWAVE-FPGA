@@ -60,6 +60,10 @@ SYNWAVE è un progetto di trasmettitore ed eccitatore digitale FM (87-108 MHz) e
 
 Riceve registri da SYNWAVE-CONTROL. Non ci sono vincoli sui pin né bitstream, e la fattibilità dei collegamenti scelti non è dimostrata.
 
+### FM/MPX: solo banco di riferimento
+
+La catena FM/MPX di questo progetto FPGA è solo un banco di riferimento, in simulazione. Nell'apparato l'FM/MPX è in software (SYNWAVE-ENCODER e SYNWAVE-MUX); questa logica non fa parte del percorso del segnale dell'apparato.
+
 ## 🔧 Cosa c'è oggi
 
 Una protezione di trasmissione in SystemVerilog spenta dopo il reset, con un testbench eseguito in simulazione. Ha inoltre una prima catena FM (preenfasi, multiplex stereo con pilota, iniezione RDS, limite di deviazione con limitatore audio facoltativo e un modulatore FM in banda base complessa) e un modulatore OFDM DAB in modo I, senza codifica di canale, interleaving temporale né TII. Entrambi sono confrontati con modelli sul computer ed esistono solo in simulazione: non sintetizzati né analizzati nei tempi, non collegati alla protezione di trasmissione e senza pin.

@@ -60,6 +60,10 @@ O SYNWAVE é um projeto de emissor e excitador digital FM (87-108 MHz) e DAB (17
 
 Recebe registos do SYNWAVE-CONTROL. Não há restrições de pinos nem bitstreams, e a viabilidade das ligações escolhidas não foi demonstrada.
 
+### FM/MPX: apenas banco de referência
+
+A cadeia FM/MPX deste desenho FPGA é apenas um banco de referência, em simulação. No equipamento, FM/MPX corre em software (SYNWAVE-ENCODER e SYNWAVE-MUX); esta lógica não faz parte do caminho do sinal do equipamento.
+
 ## 🔧 O que existe hoje
 
 Uma proteção de emissão em SystemVerilog desligada após o reinício, com um testbench executado em simulação. Tem ainda uma primeira cadeia FM (pré-ênfase, multiplexagem estéreo com piloto, injeção de RDS, limite de desvio com limitador de áudio opcional e um modulador FM em banda de base complexa) e um modulador OFDM de DAB em modo I, sem codificação de canal, entrelaçamento temporal nem TII. Ambos são comparados com modelos no computador e existem apenas em simulação: não sintetizados nem analisados em tempo, não ligados à proteção de emissão e sem pinos.
