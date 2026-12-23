@@ -62,7 +62,7 @@ It receives registers from SYNWAVE-CONTROL. There are no pin constraints or bits
 
 ## 🔧 What is here today
 
-A transmit guard in SystemVerilog that is off after reset, with a testbench that runs in simulation.
+A transmit guard in SystemVerilog that is off after reset, with a testbench that runs in simulation. It also has a first FM chain (pre-emphasis, stereo multiplex with pilot, RDS injection, deviation limit with an optional audio limiter and an FM modulator at complex baseband) and a DAB mode I OFDM modulator, without channel coding, time interleaving or TII. Both are compared with host models and exist in simulation only: not synthesised or timed, not wired to the transmit guard and without pins.
 
 ## 📊 Project status
 
@@ -122,7 +122,15 @@ Check the repository, then build and test it. Builds also run in GitHub Actions.
 ```bash
 python tools/synwave_ci_validate.py
 iverilog -g2012 -Wall -o tx_guard_tb.vvp rtl/synwave_tx_guard.sv tb/synwave_tx_guard_tb.sv
+iverilog -g2012 -Wall -o status_regs_tb.vvp rtl/synwave_ref_meter.sv rtl/synwave_status_regs.sv tb/synwave_status_regs_tb.sv
+iverilog -g2012 -Wall -o mute_check_tb.vvp rtl/synwave_mute_check.sv tb/synwave_mute_check_tb.sv
+iverilog -g2012 -Wall -o swctrl_regs_tb.vvp rtl/synwave_swctrl_regs.sv tb/synwave_swctrl_regs_tb.sv
+iverilog -g2012 -Wall -o holdover_guard_tb.vvp rtl/synwave_holdover_guard.sv tb/synwave_holdover_guard_tb.sv
 vvp -N tx_guard_tb.vvp
+vvp -N status_regs_tb.vvp
+vvp -N mute_check_tb.vvp
+vvp -N swctrl_regs_tb.vvp
+vvp -N holdover_guard_tb.vvp
 ```
 
 ## 🛡️ Safety

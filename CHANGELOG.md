@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- README (eight languages): describe the FM multiplex chain and the DAB OFDM modulator, both in simulation only.
+
 ### Fixed
 
 - The transmit guard now latches: after a lost interlock, a lost clock lock, a disarm or a reset, `tx_enable` stays off until, with every cause gone, `armed` is seen at 0 and raised again, followed by a new command. It no longer comes back by itself. Losing any of these drops the output without waiting for the clock, so a stopped clock does not hold it on, and the inputs are synchronised. Regression cases in the testbench, in simulation only. A clock that stops while the lock signal stays high is still not detected.

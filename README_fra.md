@@ -62,7 +62,7 @@ Elle reçoit des registres de SYNWAVE-CONTROL. Il n'y a ni contraintes de broche
 
 ## 🔧 Ce qui existe aujourd'hui
 
-Un garde d'émission en SystemVerilog désactivé après réinitialisation, avec un banc d'essai exécuté en simulation.
+Un garde d'émission en SystemVerilog désactivé après réinitialisation, avec un banc d'essai exécuté en simulation. Il comprend aussi une première chaîne FM (préaccentuation, multiplex stéréo avec pilote, injection RDS, limite d'excursion avec limiteur audio facultatif et un modulateur FM en bande de base complexe) et un modulateur OFDM DAB en mode I, sans codage de canal, entrelacement temporel ni TII. Les deux sont comparés à des modèles sur ordinateur et n'existent qu'en simulation : ni synthétisés ni analysés en temps, non reliés au garde d'émission et sans broches.
 
 ## 📊 État du projet
 
@@ -122,7 +122,15 @@ Vérifiez le dépôt, puis compilez et testez. Les compilations s'exécutent aus
 ```bash
 python tools/synwave_ci_validate.py
 iverilog -g2012 -Wall -o tx_guard_tb.vvp rtl/synwave_tx_guard.sv tb/synwave_tx_guard_tb.sv
+iverilog -g2012 -Wall -o status_regs_tb.vvp rtl/synwave_ref_meter.sv rtl/synwave_status_regs.sv tb/synwave_status_regs_tb.sv
+iverilog -g2012 -Wall -o mute_check_tb.vvp rtl/synwave_mute_check.sv tb/synwave_mute_check_tb.sv
+iverilog -g2012 -Wall -o swctrl_regs_tb.vvp rtl/synwave_swctrl_regs.sv tb/synwave_swctrl_regs_tb.sv
+iverilog -g2012 -Wall -o holdover_guard_tb.vvp rtl/synwave_holdover_guard.sv tb/synwave_holdover_guard_tb.sv
 vvp -N tx_guard_tb.vvp
+vvp -N status_regs_tb.vvp
+vvp -N mute_check_tb.vvp
+vvp -N swctrl_regs_tb.vvp
+vvp -N holdover_guard_tb.vvp
 ```
 
 ## 🛡️ Sécurité

@@ -62,7 +62,7 @@ Recebe registos do SYNWAVE-CONTROL. Não há restrições de pinos nem bitstream
 
 ## 🔧 O que existe hoje
 
-Uma proteção de emissão em SystemVerilog desligada após o reinício, com um testbench executado em simulação.
+Uma proteção de emissão em SystemVerilog desligada após o reinício, com um testbench executado em simulação. Tem ainda uma primeira cadeia FM (pré-ênfase, multiplexagem estéreo com piloto, injeção de RDS, limite de desvio com limitador de áudio opcional e um modulador FM em banda de base complexa) e um modulador OFDM de DAB em modo I, sem codificação de canal, entrelaçamento temporal nem TII. Ambos são comparados com modelos no computador e existem apenas em simulação: não sintetizados nem analisados em tempo, não ligados à proteção de emissão e sem pinos.
 
 ## 📊 Estado do projeto
 
@@ -122,7 +122,15 @@ Verifique o repositório e depois compile e teste. As compilações também corr
 ```bash
 python tools/synwave_ci_validate.py
 iverilog -g2012 -Wall -o tx_guard_tb.vvp rtl/synwave_tx_guard.sv tb/synwave_tx_guard_tb.sv
+iverilog -g2012 -Wall -o status_regs_tb.vvp rtl/synwave_ref_meter.sv rtl/synwave_status_regs.sv tb/synwave_status_regs_tb.sv
+iverilog -g2012 -Wall -o mute_check_tb.vvp rtl/synwave_mute_check.sv tb/synwave_mute_check_tb.sv
+iverilog -g2012 -Wall -o swctrl_regs_tb.vvp rtl/synwave_swctrl_regs.sv tb/synwave_swctrl_regs_tb.sv
+iverilog -g2012 -Wall -o holdover_guard_tb.vvp rtl/synwave_holdover_guard.sv tb/synwave_holdover_guard_tb.sv
 vvp -N tx_guard_tb.vvp
+vvp -N status_regs_tb.vvp
+vvp -N mute_check_tb.vvp
+vvp -N swctrl_regs_tb.vvp
+vvp -N holdover_guard_tb.vvp
 ```
 
 ## 🛡️ Segurança

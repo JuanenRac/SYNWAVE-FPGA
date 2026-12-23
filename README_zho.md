@@ -62,7 +62,7 @@ SYNWAVE 是一个数字 FM（87-108 MHz）与 DAB（174-230 MHz）发射机/激�
 
 ## 🔧 当前内容
 
-一个复位后处于关闭状态的 SystemVerilog 发射保护模块，附带在仿真中运行的测试平台。
+一个复位后处于关闭状态的 SystemVerilog 发射保护模块，附带在仿真中运行的测试平台。另有首个 FM 链路（预加重、带导频的立体声复合、RDS 注入、带可选音频限幅器的频偏限制，以及复基带 FM 调制器）和 DAB 模式 I 的 OFDM 调制器（不含信道编码、时间交织和 TII）。两者都与计算机上的模型比对，且仅存在于仿真中：未综合、未做时序分析、未接到发射保护模块，也没有引脚。
 
 ## 📊 项目状态
 
@@ -122,7 +122,15 @@ SYNWAVE-FPGA/
 ```bash
 python tools/synwave_ci_validate.py
 iverilog -g2012 -Wall -o tx_guard_tb.vvp rtl/synwave_tx_guard.sv tb/synwave_tx_guard_tb.sv
+iverilog -g2012 -Wall -o status_regs_tb.vvp rtl/synwave_ref_meter.sv rtl/synwave_status_regs.sv tb/synwave_status_regs_tb.sv
+iverilog -g2012 -Wall -o mute_check_tb.vvp rtl/synwave_mute_check.sv tb/synwave_mute_check_tb.sv
+iverilog -g2012 -Wall -o swctrl_regs_tb.vvp rtl/synwave_swctrl_regs.sv tb/synwave_swctrl_regs_tb.sv
+iverilog -g2012 -Wall -o holdover_guard_tb.vvp rtl/synwave_holdover_guard.sv tb/synwave_holdover_guard_tb.sv
 vvp -N tx_guard_tb.vvp
+vvp -N status_regs_tb.vvp
+vvp -N mute_check_tb.vvp
+vvp -N swctrl_regs_tb.vvp
+vvp -N holdover_guard_tb.vvp
 ```
 
 ## 🛡️ 安全
