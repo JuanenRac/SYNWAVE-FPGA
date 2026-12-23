@@ -6,6 +6,10 @@ It receives registers from SYNWAVE-CONTROL. There are no pin constraints or bits
 
 Flow: SYNWAVE-CONTROL (registers) -> SYNWAVE-FPGA (safe-by-default logic) -> Converters (RF output).
 
+## FM/MPX: reference bench only
+
+The FM/MPX chain in this FPGA design is only a reference bench, in simulation. In the equipment FM/MPX runs in software (SYNWAVE-ENCODER and SYNWAVE-MUX); this logic is not part of the signal path of the equipment.
+
 ## Frame release for a single frequency network
 
 `rtl/synwave_sfn_release.sv` counts samples, notes the sample of each 1PPS and starts a frame on the sample asked for plus the delay of the site. A frame that is late or too far ahead is counted and not taken. A missing, repeated or displaced 1PPS takes the lock away; it holds over for a set time and then latches `cut`, which only a new order clears once locked again. The delay changes only while cut.

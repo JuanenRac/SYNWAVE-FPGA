@@ -60,6 +60,10 @@ SYNWAVE ist ein Projekt für einen digitalen FM- (87-108 MHz) und DAB-Sender und
 
 Es erhält Register von SYNWAVE-CONTROL. Es gibt weder Pin-Constraints noch Bitstreams, und die Machbarkeit der gewählten Verbindungen ist nicht belegt.
 
+### FM/MPX: nur Referenzprüfstand
+
+Die FM/MPX-Kette dieses FPGA-Designs ist nur ein Referenzprüfstand in der Simulation. Im Gerät läuft FM/MPX in Software (SYNWAVE-ENCODER und SYNWAVE-MUX); diese Logik gehört nicht zum Signalweg des Geräts.
+
 ## 🔧 Was heute vorhanden ist
 
 Eine Sendesperre in SystemVerilog, die nach dem Reset aus ist, mit einer Testbench in der Simulation. Dazu kommen eine erste FM-Kette (Preemphase, Stereo-Multiplex mit Pilotton, RDS-Einspeisung, Hubbegrenzung mit optionalem Audiolimiter und ein FM-Modulator im komplexen Basisband) und ein DAB-OFDM-Modulator im Modus I, ohne Kanalcodierung, Zeitverschachtelung oder TII. Beide werden mit Modellen auf dem Rechner verglichen und existieren nur in der Simulation: nicht synthetisiert oder zeitlich geprüft, nicht mit der Sendesperre verbunden und ohne Pins.
