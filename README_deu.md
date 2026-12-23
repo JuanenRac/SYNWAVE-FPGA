@@ -62,7 +62,7 @@ Es erhält Register von SYNWAVE-CONTROL. Es gibt weder Pin-Constraints noch Bits
 
 ## 🔧 Was heute vorhanden ist
 
-Eine Sendesperre in SystemVerilog, die nach dem Reset aus ist, mit einer Testbench in der Simulation.
+Eine Sendesperre in SystemVerilog, die nach dem Reset aus ist, mit einer Testbench in der Simulation. Dazu kommen eine erste FM-Kette (Preemphase, Stereo-Multiplex mit Pilotton, RDS-Einspeisung, Hubbegrenzung mit optionalem Audiolimiter und ein FM-Modulator im komplexen Basisband) und ein DAB-OFDM-Modulator im Modus I, ohne Kanalcodierung, Zeitverschachtelung oder TII. Beide werden mit Modellen auf dem Rechner verglichen und existieren nur in der Simulation: nicht synthetisiert oder zeitlich geprüft, nicht mit der Sendesperre verbunden und ohne Pins.
 
 ## 📊 Projektstatus
 
@@ -122,7 +122,15 @@ Prüfen Sie das Repository, dann bauen und testen Sie es. Builds laufen auch in 
 ```bash
 python tools/synwave_ci_validate.py
 iverilog -g2012 -Wall -o tx_guard_tb.vvp rtl/synwave_tx_guard.sv tb/synwave_tx_guard_tb.sv
+iverilog -g2012 -Wall -o status_regs_tb.vvp rtl/synwave_ref_meter.sv rtl/synwave_status_regs.sv tb/synwave_status_regs_tb.sv
+iverilog -g2012 -Wall -o mute_check_tb.vvp rtl/synwave_mute_check.sv tb/synwave_mute_check_tb.sv
+iverilog -g2012 -Wall -o swctrl_regs_tb.vvp rtl/synwave_swctrl_regs.sv tb/synwave_swctrl_regs_tb.sv
+iverilog -g2012 -Wall -o holdover_guard_tb.vvp rtl/synwave_holdover_guard.sv tb/synwave_holdover_guard_tb.sv
 vvp -N tx_guard_tb.vvp
+vvp -N status_regs_tb.vvp
+vvp -N mute_check_tb.vvp
+vvp -N swctrl_regs_tb.vvp
+vvp -N holdover_guard_tb.vvp
 ```
 
 ## 🛡️ Sicherheit
