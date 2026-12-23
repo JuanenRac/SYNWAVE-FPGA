@@ -1,0 +1,41 @@
+# =============================================================================
+# SYNWAVE - Simulation bench of the signal path
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# CERN-OHL-S-2.0 - see LICENSE
+# =============================================================================
+# Belongs to this repository alone; ci.yml is written by SYNWAVE-DOCS.
+
+name: DSP simulation
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  dsp-sim:
+    name: FM multiplex and DAB OFDM
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Install the simulator
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes iverilog
+      - name: Run the bench
+        run: python tb/run_dsp_sim.py

@@ -11,6 +11,9 @@ All notable changes to this project are documented here.
 
 ### Added
 
+- FM multiplex chain (`rtl/synwave_fm_chain.sv` and its blocks): pre-emphasis, stereo multiplex with pilot, RDS injection, deviation limit and an FM modulator at complex baseband, muted unless `tx_enable` is set. Its testbench compares it bit for bit with a host model and the output is measured against floating-point figures. In simulation only; see `docs/DSP.md`.
+- DAB transmission mode I OFDM modulator (`rtl/synwave_dab_ofdm.sv`): null and phase reference symbols, frequency interleaving, differential modulation, inverse FFT and guard interval. A whole frame is compared sample by sample with a floating-point host model (at most 2 LSB) and demodulated back to its bits. No channel coding, time interleaving or TII. In simulation only.
+- Simulation bench `tb/run_dsp_sim.py` with its host models and 7 model tests, run by the new "DSP simulation" workflow.
 - Holdover guard (`rtl/synwave_holdover_guard.sv`): blocks arming a DAB or single-frequency profile without the external reference and keeps its own count of the time without it, cutting a grace time after the limit. Its times are given at build time; without them it blocks and cuts. A stored count loaded after a restart only raises it. Testbench, in simulation only; not wired to the transmit guard.
 - Mute check (`rtl/synwave_mute_check.sv`): compares the mute order with the permission chain and the RF detector and latches a mismatch after a deadline; it clears only with a new acknowledge once they agree. It only observes and is not wired to the transmit guard. Testbench, in simulation only.
 - Control register bank behind AXI4-Lite, with its map as build parameters (`rtl/synwave_swctrl_regs.sv`): identity, status, sticky fault and host heartbeat; RF always disarmed and muted, control writes do nothing. Testbench, in simulation only; not a PCIe endpoint.

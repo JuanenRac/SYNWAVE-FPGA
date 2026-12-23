@@ -18,5 +18,5 @@
   "parent": "SYNWAVE-CORE",
   "native_version": "0.0.1",
   "build": "iverilog and vvp on rtl/ and tb/",
-  "notes": "Repository skeleton. Transmit guard in SystemVerilog with a simulation testbench. Nothing has run on SYNWAVE hardware."
+  "notes": "Repository skeleton. Transmit guard, FM multiplex chain and DAB OFDM modulator in SystemVerilog, with simulation testbenches. Nothing has run on SYNWAVE hardware."
 }
