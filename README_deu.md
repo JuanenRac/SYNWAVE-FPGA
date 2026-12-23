@@ -66,14 +66,14 @@ Die FM/MPX-Kette dieses FPGA-Designs ist nur ein Referenzprüfstand in der Simul
 
 ## 🔧 Was heute vorhanden ist
 
-Eine Sendesperre in SystemVerilog, die nach dem Reset aus ist, mit einer Testbench in der Simulation. Dazu kommen eine erste FM-Kette (Preemphase, Stereo-Multiplex mit Pilotton, RDS-Einspeisung, Hubbegrenzung mit optionalem Audiolimiter und ein FM-Modulator im komplexen Basisband) und ein DAB-OFDM-Modulator im Modus I, ohne Kanalcodierung, Zeitverschachtelung oder TII. Beide werden mit Modellen auf dem Rechner verglichen und existieren nur in der Simulation: nicht synthetisiert oder zeitlich geprüft, nicht mit der Sendesperre verbunden und ohne Pins.
+Eine Sendesperre in SystemVerilog, die nach dem Reset aus ist, mit einer Testbench in der Simulation. Dazu kommen eine erste FM-Kette (Preemphase, Stereo-Multiplex mit Pilotton, RDS-Einspeisung, Hubbegrenzung mit optionalem Audiolimiter und ein FM-Modulator im komplexen Basisband) und ein DAB-OFDM-Modulator im Modus I, ohne Kanalcodierung, Zeitverschachtelung oder TII. Beide werden mit Modellen auf dem Rechner verglichen und existieren nur in der Simulation: nicht synthetisiert oder zeitlich geprüft, nicht mit der Sendesperre verbunden und ohne Pins. Dazu kommen eine Prüfung der Stummschaltung, eine rein lesende Registerbank, die Messung einer externen Referenz und eine Freilaufsperre. Die Sendesperre rastet ein, und das Scharfschalten allein gibt den Ausgang nicht frei. Alles nur in Simulation. Auch ein Block zur Rahmenfreigabe für Gleichwellennetze wird simuliert, nicht mit der Sendesperre verdrahtet.
 
 ## 📊 Projektstatus
 
 | Punkt | Stand |
 |---|---|
 | Grundgerüst, Tests und CI | 🟡 |
-| Funktionen | 💡 |
+| Funktionen | 🟡 |
 | Prüfung auf echter Hardware | 🔴 |
 
 🟡 begonnen, 💡 geplant, 🔴 nicht erfolgt.
