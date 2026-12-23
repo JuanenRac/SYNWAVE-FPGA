@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- README (eight languages) brought up to date from the shared sources: what is here today and the features row of the status table now say what is in the repository.
+
 ### Added
 
 - Frame release for a single frequency network (`rtl/synwave_sfn_release.sv`): a sample counter, 1PPS capture and checking, the delay of the site, late and early frames, holdover and a latched cut that only a new order clears. Its testbench runs in the "DSP simulation" workflow. In simulation only; not wired to the transmit guard.

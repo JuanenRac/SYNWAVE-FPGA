@@ -62,14 +62,14 @@ Riceve registri da SYNWAVE-CONTROL. Non ci sono vincoli sui pin né bitstream, e
 
 ## 🔧 Cosa c'è oggi
 
-Una protezione di trasmissione in SystemVerilog spenta dopo il reset, con un testbench eseguito in simulazione. Ha inoltre una prima catena FM (preenfasi, multiplex stereo con pilota, iniezione RDS, limite di deviazione con limitatore audio facoltativo e un modulatore FM in banda base complessa) e un modulatore OFDM DAB in modo I, senza codifica di canale, interleaving temporale né TII. Entrambi sono confrontati con modelli sul computer ed esistono solo in simulazione: non sintetizzati né analizzati nei tempi, non collegati alla protezione di trasmissione e senza pin.
+Una protezione di trasmissione in SystemVerilog spenta dopo il reset, con un testbench eseguito in simulazione. Ha inoltre una prima catena FM (preenfasi, multiplex stereo con pilota, iniezione RDS, limite di deviazione con limitatore audio facoltativo e un modulatore FM in banda base complessa) e un modulatore OFDM DAB in modo I, senza codifica di canale, interleaving temporale né TII. Entrambi sono confrontati con modelli sul computer ed esistono solo in simulazione: non sintetizzati né analizzati nei tempi, non collegati alla protezione di trasmissione e senza pin. Ha inoltre un controllo del silenziamento, un banco di registri in sola lettura, la misura di un riferimento esterno e una protezione di mantenimento. La protezione di trasmissione resta bloccata e armare da solo non abilita l'uscita. Tutto solo in simulazione. È simulato anche un blocco di rilascio delle trame per reti isofrequenza, non collegato alla protezione di trasmissione.
 
 ## 📊 Stato del progetto
 
 | Voce | Stato |
 |---|---|
 | Scheletro, test e CI | 🟡 |
-| Funzioni | 💡 |
+| Funzioni | 🟡 |
 | Validazione su hardware reale | 🔴 |
 
 🟡 avviato, 💡 previsto, 🔴 non fatto.

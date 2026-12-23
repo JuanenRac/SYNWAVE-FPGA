@@ -62,14 +62,14 @@ Recibe registros de SYNWAVE-CONTROL. No hay restricciones de pines ni bitstreams
 
 ## 🔧 Qué hay hoy
 
-Una protección de transmisión en SystemVerilog apagada tras el reinicio, con un banco de pruebas que se ejecuta en simulación. Tiene además una primera cadena FM (preénfasis, múltiplex estéreo con piloto, inyección de RDS, límite de desviación con limitador de audio opcional y un modulador FM en banda base compleja) y un modulador OFDM de DAB en modo I, sin codificación de canal, entrelazado temporal ni TII. Ambos se comparan con modelos en el ordenador y existen solo en simulación: sin sintetizar ni analizar tiempos, sin conectar a la protección de transmisión y sin pines.
+Una protección de transmisión en SystemVerilog apagada tras el reinicio, con un banco de pruebas que se ejecuta en simulación. Tiene además una primera cadena FM (preénfasis, múltiplex estéreo con piloto, inyección de RDS, límite de desviación con limitador de audio opcional y un modulador FM en banda base compleja) y un modulador OFDM de DAB en modo I, sin codificación de canal, entrelazado temporal ni TII. Ambos se comparan con modelos en el ordenador y existen solo en simulación: sin sintetizar ni analizar tiempos, sin conectar a la protección de transmisión y sin pines. Tiene además una comprobación del silencio, un banco de registros de solo lectura, la medida de una referencia externa y una protección de mantenimiento sin referencia. La protección de transmisión queda enclavada y armar no basta para habilitar la salida. Todo solo en simulación. También se simula un bloque que libera las tramas en una red de frecuencia única, sin conectar a la protección de transmisión.
 
 ## 📊 Estado del proyecto
 
 | Elemento | Estado |
 |---|---|
 | Esqueleto, pruebas y CI | 🟡 |
-| Funciones | 💡 |
+| Funciones | 🟡 |
 | Validación en hardware real | 🔴 |
 
 🟡 empezado, 💡 previsto, 🔴 sin hacer.

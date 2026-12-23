@@ -62,14 +62,14 @@ Elle reçoit des registres de SYNWAVE-CONTROL. Il n'y a ni contraintes de broche
 
 ## 🔧 Ce qui existe aujourd'hui
 
-Un garde d'émission en SystemVerilog désactivé après réinitialisation, avec un banc d'essai exécuté en simulation. Il comprend aussi une première chaîne FM (préaccentuation, multiplex stéréo avec pilote, injection RDS, limite d'excursion avec limiteur audio facultatif et un modulateur FM en bande de base complexe) et un modulateur OFDM DAB en mode I, sans codage de canal, entrelacement temporel ni TII. Les deux sont comparés à des modèles sur ordinateur et n'existent qu'en simulation : ni synthétisés ni analysés en temps, non reliés au garde d'émission et sans broches.
+Un garde d'émission en SystemVerilog désactivé après réinitialisation, avec un banc d'essai exécuté en simulation. Il comprend aussi une première chaîne FM (préaccentuation, multiplex stéréo avec pilote, injection RDS, limite d'excursion avec limiteur audio facultatif et un modulateur FM en bande de base complexe) et un modulateur OFDM DAB en mode I, sans codage de canal, entrelacement temporel ni TII. Les deux sont comparés à des modèles sur ordinateur et n'existent qu'en simulation : ni synthétisés ni analysés en temps, non reliés au garde d'émission et sans broches. Il comporte aussi un contrôle de la coupure, un banc de registres en lecture seule, la mesure d'une référence externe et un garde de maintien. Le garde d'émission reste verrouillé et armer ne suffit pas à activer la sortie. Le tout en simulation seulement. Un bloc de libération des trames pour réseau à fréquence unique est aussi simulé, non relié au garde d'émission.
 
 ## 📊 État du projet
 
 | Élément | État |
 |---|---|
 | Ossature, tests et CI | 🟡 |
-| Fonctions | 💡 |
+| Fonctions | 🟡 |
 | Validation sur matériel réel | 🔴 |
 
 🟡 commencé, 💡 prévu, 🔴 non fait.
