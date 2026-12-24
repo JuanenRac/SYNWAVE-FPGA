@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   safety-link-sim:
-    name: Fault latch, mailboxes and DMA reader
+    name: Fault latch, mailboxes, DMA reader and frame checker
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -49,3 +49,5 @@ jobs:
         run: |
           iverilog -g2012 -Wall -o level_ceiling_tb.vvp rtl/synwave_level_ceiling.sv tb/synwave_level_ceiling_tb.sv
           vvp -N level_ceiling_tb.vvp
+      - name: Frame checker against the shared cases
+        run: python3 tb/run_frame_sim.py
