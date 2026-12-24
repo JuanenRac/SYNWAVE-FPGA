@@ -1,0 +1,47 @@
+# =============================================================================
+# SYNWAVE - Simulation of the safety latch and the host link
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# CERN-OHL-S-2.0 - see LICENSE
+# =============================================================================
+# Belongs to this repository alone; ci.yml is written by SYNWAVE-DOCS.
+
+name: Safety and host link simulation
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  safety-link-sim:
+    name: Fault latch, mailboxes and DMA reader
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the simulator
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes iverilog
+      - name: Latched safety fault
+        run: |
+          iverilog -g2012 -Wall -o safety_latch_tb.vvp rtl/synwave_safety_latch.sv rtl/synwave_fault_view.sv rtl/synwave_swctrl_regs.sv rtl/synwave_tx_guard.sv tb/synwave_safety_latch_tb.sv
+          vvp -N safety_latch_tb.vvp
+      - name: Mailbox
+        run: |
+          iverilog -g2012 -Wall -o mailbox_tb.vvp rtl/synwave_mailbox.sv tb/synwave_mailbox_tb.sv
+          vvp -N mailbox_tb.vvp
+      - name: DMA reader with a time limit
+        run: |
+          iverilog -g2012 -Wall -o dma_reader_tb.vvp rtl/synwave_dma_reader.sv tb/synwave_dma_reader_tb.sv
+          vvp -N dma_reader_tb.vvp
