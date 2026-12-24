@@ -1,10 +1,11 @@
 # SYNWAVE-FPGA signal path, in simulation
 
-A first FM multiplex chain and a DAB OFDM modulator in SystemVerilog, each compared with a model that runs on a computer. **Everything here has only been simulated**: it has not been synthesised or timed for any device, it is not connected to the transmit guard, to pins or to a converter, and nothing has run on hardware.
+A first FM multiplex chain, a DAB mode I chain and the output blocks in SystemVerilog, each compared with a model that runs on a computer. **Everything here has only been simulated**: it has not been synthesised or timed for any device, it is not connected to the transmit guard, to pins or to a converter, and nothing has run on hardware.
 
 ```bash
 python3 tb/run_dsp_sim.py      # needs iverilog and vvp; also run by the "DSP simulation" workflow
 python3 tb/model/test_models.py   # the host models alone, no simulator needed (7 tests)
+python3 tb/run_dab_sim.py      # DAB chain and output blocks; needs g++ too; the "DAB chain simulation" workflow
 ```
 
 The sample rates and levels of the testbenches are example values for the simulation. They are inputs of the blocks, not settings of any equipment.
@@ -32,12 +33,43 @@ The testbench compares the multiplex and the I/Q with a fixed-point twin of the 
 
 ## DAB mode I OFDM modulator
 
-`rtl/synwave_dab_ofdm.sv`, after ETSI EN 300 401 V2.1.1, clause 14: null symbol, phase reference symbol, 75 symbols of pi/4 D-QPSK with frequency interleaving, inverse FFT of 2048 points and guard interval of 504 samples. One frame of 196 608 samples per `start`. Its input is the 3072 bits of each data symbol, already coded and time interleaved: channel coding, time interleaving, the FIC and MSC structure and TII are **not** here.
+`rtl/synwave_dab_ofdm.sv`, after ETSI EN 300 401 V2.1.1, clause 14: null symbol, phase reference symbol, 75 symbols of pi/4 D-QPSK with frequency interleaving, inverse FFT of 2048 points and guard interval of 504 samples. One frame of 196 608 samples per `start`. Its input is the 3072 bits of each data symbol, already coded and time interleaved; the blocks of the next section make them. TII is **not** here.
 
 - Scale: 128 output units per carrier of unit amplitude, about -16 dBFS RMS, saturated. No crest factor reduction and no spectrum shaping.
 - About 40 000 clocks per symbol and two output buffers: the clock must be at least 16 times the sample rate. The testbench paces it at 24 clocks per sample.
 - The testbench compares **every sample of a frame** with a reference computed in floating point from the formulas of the standard: the largest difference allowed is **2 LSB** of the 16-bit output, on I and on Q. The runner also demodulates the simulated frame and requires every bit back.
 - A second frame is taken at a fixed pace to check that there is no gap and that nothing comes out while `tx_enable` is 0.
+
+## DAB chain: from bytes to I/Q
+
+| Block | File | What it does |
+|---|---|---|
+| Profile | `rtl/synwave_dab_profile.sv` | Puncturing profile of the FIC and of equal error protection, sets A and B |
+| Coder | `rtl/synwave_dab_coder.sv` | Energy dispersal, convolutional code and puncturing, one bit per clock |
+| Time interleaver | `rtl/synwave_dab_interleaver.sv` | By position in the CIF, over 16 CIFs |
+| Encoder | `rtl/synwave_dab_encoder.sv` | Four CIFs to the 75 data symbols: FIC, sub-channels, padding; refuses what cannot be done |
+| Chain | `rtl/synwave_dab_tx.sv` | Encoder and OFDM modulator |
+
+The reference is an integer model in C++ (`tb/model/dab_chain_model.hpp`), stage by stage. The testbenches ask for **the same bits**, without tolerance:
+
+- the profile for every kind, level and bit rate, and 27 codewords up to a whole CIF;
+- five transmission frames of a made-up ensemble of five sub-channels, so that the time interleaving is full: every bit pair given to the modulator and every I/Q sample. Nine commands that must be refused are mixed in.
+
+The workflow also compares the C++ model with the floating-point reference model of SYNWAVE-MUX at a fixed commit, written apart: 719 coded sub-channels and the FIC bit for bit, and the samples of the five frames within 2 LSB.
+
+Missing: unequal error protection (refused), TII, the check of the input frames (CRC, time, CIF count), the history of a sub-channel that moves in a reconfiguration, double buffering (the encoder does not receive while it sends), interpolation to the converter rate and the shift of each ensemble to its frequency. The frame and interleaver memories are written as plain arrays; a device would need block and external memory.
+
+## Output blocks
+
+Not joined to the chain above or to each other. What a converter or a vendor core would do with their words is not shown by these testbenches.
+
+| Block | File | What it does |
+|---|---|---|
+| Sum | `rtl/synwave_carrier_sum.sv` | Gain per carrier, sum gain with a ramp, saturation counted, mute without a ramp when the permission goes; equal to its C++ model over 6000 samples |
+| Parallel output | `rtl/synwave_eco_out.sv` | Smaller variant: I and Q words for a double data rate bus with its frame signal; a test pattern only while muted |
+| JESD204B transmit | `rtl/synwave_jesd_tx.sv` | Three lanes, two converters, four octets per frame, 32 frames per multiframe, Subclass 1: code group synchronisation, lane alignment, scrambling, alignment characters, SYNC~ and SYSREF |
+
+The JESD204B testbench is a receiver written for it: it checks the alignment sequence and 8000 data words against the C++ model, reads the samples back through a descrambler and tries SYNC~ and SYSREF faults. There is no 8b/10b coding, no transceiver and no converter; it has not been checked against a vendor core or the standard's compliance tests.
 
 ## Tables
 

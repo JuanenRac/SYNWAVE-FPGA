@@ -86,6 +86,11 @@ module synwave_dab_ofdm_tb;
     integer wait_clocks;
 
     initial begin
+        #500_000_000;
+        $fatal(1, "watchdog: the testbench did not finish");
+    end
+
+    initial begin
         if (!$value$plusargs("tol=%d", tolerance)) $fatal(1, "missing +tol");
         if (!$value$plusargs("stim=%s", path)) $fatal(1, "missing +stim");
         $readmemh(path, stimulus);
