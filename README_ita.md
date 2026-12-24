@@ -32,7 +32,7 @@ CERN-OHL-S-2.0 - see LICENSE
 
 ---
 
-**Stato reale:** Questo repository è uno scheletro. Non è implementato nulla oltre a quanto elencato sotto e nulla è stato eseguito su hardware SYNWAVE reale.
+**Stato reale:** Questo repository è in una fase iniziale. È implementato solo quanto elencato sotto e nulla è stato eseguito su hardware SYNWAVE reale.
 
 ---
 
@@ -41,7 +41,7 @@ CERN-OHL-S-2.0 - see LICENSE
 | | |
 |---|---|
 | Versione | `0.0.1` |
-| Maturità | Scheletro |
+| Maturità | Fase iniziale |
 | Tecnologie | SystemVerilog |
 | Destinazione | FPGA di classe Artix-7 |
 | Licenza | CERN-OHL-S-2.0 |
@@ -72,7 +72,7 @@ Una protezione di trasmissione in SystemVerilog spenta dopo il reset, con un tes
 
 | Voce | Stato |
 |---|---|
-| Scheletro, test e CI | 🟡 |
+| Struttura, test e CI | 🟡 |
 | Funzioni | 🟡 |
 | Validazione su hardware reale | 🔴 |
 
@@ -151,6 +151,7 @@ Nulla trasmette per impostazione predefinita. Armare è distinto dal configurare
 * **[SYNWAVE-STUDIO](https://github.com/JuanenRac/SYNWAVE-STUDIO)** - L'applicazione web per configurare e usare SYNWAVE da un computer.
 * **[SYNWAVE-HMI](https://github.com/JuanenRac/SYNWAVE-HMI)** - La console locale dell'apparato, su un display touch ESP32-P4.
 * **[SYNWAVE-ANDROID](https://github.com/JuanenRac/SYNWAVE-ANDROID)** - L'app Android per supervisionare e controllare SYNWAVE da telefono o tablet.
+* **[SYNWAVE-IOS](https://github.com/JuanenRac/SYNWAVE-IOS)** - L'app per iPhone per supervisionare e controllare SYNWAVE, adattamento di quella Android.
 * **[SYNWAVE-WATCH-ANDROID](https://github.com/JuanenRac/SYNWAVE-WATCH-ANDROID)** - L'app Wear OS per avvisi e un breve riepilogo dello stato al polso.
 * **[SYNWAVE-MEDIA](https://github.com/JuanenRac/SYNWAVE-MEDIA)** - Acquisizione dei contenuti: sorgenti, buffer, ricampionamento e metadati prima della codifica.
 * **[SYNWAVE-ENCODER](https://github.com/JuanenRac/SYNWAVE-ENCODER)** - I motori di codifica di SYNWAVE, sviluppati dal progetto.
