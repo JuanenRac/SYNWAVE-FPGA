@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- The build and test launchers run the same benches as the CI (mute check, SWCTRL registers and holdover guard added).
 ### Changed
 
 - README (eight languages) and architecture page: the DAB chain up to I/Q, the carrier sum, the converter outputs and the level ceiling under what is here today.
