@@ -45,6 +45,7 @@ CERN-OHL-S-2.0 - see LICENSE
 | Tecnologie | SystemVerilog |
 | Destinazione | FPGA di classe Artix-7 |
 | Licenza | CERN-OHL-S-2.0 |
+| Test | 25 (`iverilog`, `unittest`) |
 
 ## 📡 Che cos'è
 
