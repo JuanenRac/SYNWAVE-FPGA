@@ -3,7 +3,7 @@
 # Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 # CERN-OHL-S-2.0 - see LICENSE
 # =============================================================================
-# Written by SYNWAVE-DOCS/tools/sync_ci_tools.py. The testbench commands below must also be listed there.
+# Written by SYNWAVE-DOCS/tools/sync_ci_tools.py - do not edit this copy.
 
 name: SYNWAVE CI
 
