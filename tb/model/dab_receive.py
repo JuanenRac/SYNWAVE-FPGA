@@ -6,8 +6,6 @@
 """A receiver for the I/Q of the simulation, standard library only (ETSI EN 300 401 V2.1.1): OFDM demodulation, Viterbi
 decoding, time de-interleaving and energy dispersal. The sub-channels are the ones the FIC describes (FIG 0/1), as a radio
 finds them. It has no synchronisation: the capture starts at the null symbol and has no noise, offset or channel.
-Equal error protection only.
-
 Written apart from the integer models of the transmit chain; it shares only the OFDM demodulator of dab_model.py.
 """
 from __future__ import annotations
@@ -18,6 +16,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import dab_model
+import dab_uep
 
 CIF_BITS = 55296
 FIC_BITS = 2304
@@ -39,6 +38,7 @@ def puncturing(pi: int) -> list[int]:
 @dataclass(frozen=True)
 class Code:
     parts: tuple[tuple[int, int], ...]      # (blocks of 128 mother bits, puncturing index)
+    padding: int = 0                        # zero bits after the codeword
 
     @property
     def data_bits(self) -> int:
@@ -46,7 +46,7 @@ class Code:
 
     @property
     def sent_bits(self) -> int:
-        return 4 * sum(blocks * (8 + pi) for blocks, pi in self.parts) + 12
+        return 4 * sum(blocks * (8 + pi) for blocks, pi in self.parts) + 12 + self.padding
 
     def mask(self) -> list[int]:
         out: list[int] = []
@@ -89,7 +89,7 @@ def viterbi(received: list[int], code: Code) -> list[int]:
     if len(received) != code.sent_bits:
         raise ValueError("the codeword does not have the length of its code")
     source = iter(received)
-    soft = [1 - 2 * next(source) if kept else 0 for kept in code.mask()]     # 0: not sent
+    soft = [1 - 2 * next(source) if kept else 0 for kept in code.mask()]     # 0: not sent; the padding is not read
     steps = len(soft) // 4
     low = -(10**9)
     metric = [0] + [low] * 63
@@ -145,9 +145,14 @@ class SubChannel:
     level: int
     size: int
 
+    index: int = -1                         # of the table of unequal protection; -1 for equal protection
+
     @property
     def code(self) -> Code:
-        return equal_protection(self.option, self.level, self.size)
+        if self.index < 0:
+            return equal_protection(self.option, self.level, self.size)
+        _, _, _, blocks, pis, padding = dab_uep.ROWS[self.index]
+        return Code(tuple((n, pi) for n, pi in zip(blocks, pis, strict=True) if n), padding)
 
 
 def organisation(fic: bytes) -> dict[int, SubChannel]:
@@ -167,8 +172,14 @@ def organisation(fic: bytes) -> dict[int, SubChannel]:
             j = 1
             while j + 3 <= len(body):
                 ident, start = body[j] >> 2, (body[j] & 3) << 8 | body[j + 1]
-                if not body[j + 2] & 0x80:
-                    raise ValueError("unequal protection is not read by this receiver")
+                if not body[j + 2] & 0x80:       # short form: an index of the table of unequal protection
+                    if body[j + 2] & 0x40:
+                        raise ValueError("table switch 1 is not defined")
+                    index = body[j + 2] & 0x3F
+                    _, level, size, *_ = dab_uep.ROWS[index]
+                    out[ident] = SubChannel(ident, start, 0, level - 1, size, index)
+                    j += 3
+                    continue
                 if j + 4 > len(body):
                     break
                 out[ident] = SubChannel(ident, start, body[j + 2] >> 4 & 7, body[j + 2] >> 2 & 3,

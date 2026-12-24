@@ -50,6 +50,11 @@ struct Word {
 };
 
 void check_standard() {
+    for (const dab::UepRow& r : dab::kUepRows) {
+        const dab::Profile p = dab::profile(dab::kUep, r.level - 1, r.rate / 8);
+        require(p.supported && p.output_bits() == r.size * dab::kCuBits, "unequal protection: capacity units");
+        require(p.input_bytes() == r.rate * 3, "unequal protection: bytes of 24 ms");
+    }
     dab::Prbs prbs;
     unsigned first = 0;
     for (int i = 0; i < 16; ++i) first = (first << 1) | prbs.next();
@@ -90,10 +95,11 @@ void check_standard() {
 void profile_vectors(const std::string& dir) {
     File out(dir, "profiles.hex");
     for (unsigned kind = 0; kind < 4; ++kind) {
-        for (unsigned level = 0; level < 4; ++level) {
+        for (unsigned level = 0; level < 8; ++level) {
             for (unsigned n = 0; n < 256; ++n) {
                 const dab::Profile p = dab::profile(kind, level, n);
-                Word().add(p.supported, 1).add(p.l1, 12).add(p.l2, 12).add(p.supported ? p.output_bits() : 0, 17).line(out.f);
+                Word().add(p.supported, 1).add(p.l1, 12).add(p.l2, 12).add(p.l3, 12).add(p.l4, 12).add(p.padding, 4)
+                    .add(p.supported ? p.output_bits() : 0, 17).line(out.f);
             }
         }
     }
@@ -106,7 +112,7 @@ void coder_vectors(const std::string& dir) {
     auto add = [&](unsigned kind, unsigned level, unsigned n) {
         const dab::Profile p = dab::profile(kind, level, n);
         require(p.supported, "coder case");
-        Word().add(p.input_bytes(), 13).add(kind, 2).add(level, 2).add(n, 8).line(cases.f);
+        Word().add(p.input_bytes(), 13).add(kind, 2).add(level, 3).add(n, 8).line(cases.f);
         const dab::Bytes data = random.bytes(p.input_bytes());
         for (const auto b : data) std::fprintf(bytes.f, "%02x\n", b);
         const dab::Bits coded = dab::code(data, p);
@@ -120,6 +126,10 @@ void coder_vectors(const std::string& dir) {
     }
     add(dab::kEepA, 2, 48);
     add(dab::kEepA, 3, 216);  // the whole CIF
+    // Table indices 0, 1, 4, 13, 15, 37 and 63 of unequal protection: with and without padding and fourth part.
+    for (const unsigned index : {0U, 1U, 4U, 13U, 15U, 37U, 63U}) {
+        add(dab::kUep, dab::kUepRows[index].level - 1, dab::kUepRows[index].rate / 8);
+    }
 }
 
 // Commands of the encoder: {reject, bytes, operation, kind, level, n, sad}. Operations: 0 FIC, 1 open, 2 sub-channel,
@@ -127,7 +137,7 @@ void coder_vectors(const std::string& dir) {
 void chain_vectors(const std::string& dir) {
     File commands(dir, "tx_cmd.hex"), bytes(dir, "tx_bytes.hex"), pairs(dir, "tx_pairs.hex"), iq(dir, "tx_iq.hex");
     auto command = [&](bool reject, std::size_t count, unsigned op, unsigned kind, unsigned level, unsigned n, unsigned sad) {
-        Word().add(reject, 1).add(count, 13).add(op, 2).add(kind, 2).add(level, 2).add(n, 8).add(sad, 10).line(commands.f);
+        Word().add(reject, 1).add(count, 13).add(op, 2).add(kind, 2).add(level, 3).add(n, 8).add(sad, 10).line(commands.f);
     };
     auto reject = [&](unsigned op, unsigned kind, unsigned level, unsigned n, unsigned sad) {
         command(true, 0, op, kind, level, n, sad);
@@ -151,7 +161,8 @@ void chain_vectors(const std::string& dir) {
             if (first) {
                 reject(1, 0, 0, 0, 0);               // open twice
                 reject(3, 0, 0, 0, 0);               // close without its FIC
-                reject(2, dab::kUep, 2, 8, 0);       // unequal protection is not admitted
+                reject(2, dab::kUep, 1, 1, 0);       // unequal protection has no 8 kbit/s
+                reject(2, dab::kEepA, 4, 8, 0);      // equal protection has no level 5
                 reject(2, dab::kEepA, 2, 0, 0);      // no bit rate
                 reject(2, dab::kEepA, 0, 100, 0);    // longer than a CIF
                 reject(2, dab::kEepA, 2, 8, 830);    // runs past the end of the CIF

@@ -15,8 +15,9 @@
 // replaced by an empty CIF (zero FIC, no sub-channels: a receiver rejects its FIBs), which keeps the time of the multiplex.
 // Before that, frames that do not start a transmission frame are dropped.
 // There is one buffer: no byte is taken while a frame is handed to the encoder.
-// Sub-channels with unequal protection or a bit rate that does not agree with their length are given to the encoder, which
-// rejects them; their bytes are skipped. The time stamp (TIST), ERR and MNSC are not used.
+// Sub-channels with a protection the standard does not have, or a length that does not agree with it, are given to the
+// encoder, which rejects them; their bytes are skipped. The short form of the protection (unequal) is read as a reserved 1,
+// the table switch 0 and the level. The time stamp (TIST), ERR and MNSC are not used.
 module synwave_dab_eti (
     input  logic        clk,
     input  logic        rst_n,
@@ -27,7 +28,7 @@ module synwave_dab_eti (
     input  logic        cmd_ready,
     output logic [1:0]  cmd_op,
     output logic [1:0]  cmd_kind,
-    output logic [1:0]  cmd_level,
+    output logic [2:0]  cmd_level,
     output logic [7:0]  cmd_n,
     output logic [9:0]  cmd_sad,
     input  logic [15:0] rejected,       // of the encoder: a command that moves it took no bytes
@@ -113,9 +114,10 @@ module synwave_dab_eti (
 
     assign cmd_valid = state == OPEN || state == FIC || state == SUB || state == CLOSE;
     assign cmd_op = state == OPEN ? OP_OPEN : state == FIC ? OP_FIC : state == SUB ? OP_SUB : OP_CLOSE;
+    wire unequal = tpl[5:3] == 3'b010 && {1'b0, n_a} * 10'd3 == stl && n_a <= 9'd216;
     assign cmd_kind = set_a ? 2'd1 : set_b ? 2'd2 : 2'd3;
-    assign cmd_level = tpl[1:0];
-    assign cmd_n = set_a ? n_a[7:0] : set_b ? {1'b0, n_b} : 8'd0;
+    assign cmd_level = tpl[5] ? {1'b0, tpl[1:0]} : tpl[2:0];
+    assign cmd_n = set_a || unequal ? n_a[7:0] : set_b ? {1'b0, n_b} : 8'd0;
     assign cmd_sad = sad;
     assign data_valid = state == FIC_GIVE || state == DATA_GIVE;
     assign data_byte = state == FIC_GIVE && padding ? 8'd0 : read_byte;

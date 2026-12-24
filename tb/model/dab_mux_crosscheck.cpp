@@ -45,6 +45,12 @@ int main() {
             }
         }
     }
+    for (const ours::UepRow& row : ours::kUepRows) {
+        const ours::Profile p = ours::profile(ours::kUep, row.level - 1, row.rate / 8);
+        const auto data = random.bytes(p.input_bytes());
+        require(ours::code(data, p) == mux::dab::code_sub_channel(data, row.level, mux::fic::Protection::Uep), "unequal");
+        ++coded_cases;
+    }
     const auto fibs = random.bytes(96);
     require(ours::code(fibs, ours::profile(ours::kFic, 0, 0)) == mux::dab::code_fic(fibs), "FIC");
 
@@ -66,7 +72,9 @@ int main() {
             frame.fic = cifs[c].fic;
             unsigned id = 0;
             for (const ours::SubChannel& s : cifs[c].streams) {
-                const auto protection = s.kind == ours::kEepB ? mux::fic::Protection::EepB : mux::fic::Protection::EepA;
+                const auto protection = s.kind == ours::kUep    ? mux::fic::Protection::Uep
+                                        : s.kind == ours::kEepB ? mux::fic::Protection::EepB
+                                                                : mux::fic::Protection::EepA;
                 mux::dab::Stream stream;
                 stream.scid = id++;
                 stream.sad = s.sad;

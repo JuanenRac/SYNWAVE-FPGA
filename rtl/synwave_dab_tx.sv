@@ -16,7 +16,7 @@ module synwave_dab_tx (
     output logic               cmd_ready,
     input  logic        [1:0]  cmd_op,
     input  logic        [1:0]  cmd_kind,
-    input  logic        [1:0]  cmd_level,
+    input  logic        [2:0]  cmd_level,
     input  logic        [7:0]  cmd_n,
     input  logic        [9:0]  cmd_sad,
     output logic        [15:0] rejected,

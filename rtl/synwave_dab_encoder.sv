@@ -21,8 +21,8 @@ module synwave_dab_encoder (
     input  logic        cmd_valid,
     output logic        cmd_ready,
     input  logic [1:0]  cmd_op,
-    input  logic [1:0]  cmd_kind,      // of a sub-channel: 1 set A, 2 set B, 3 unequal (rejected)
-    input  logic [1:0]  cmd_level,
+    input  logic [1:0]  cmd_kind,      // of a sub-channel: 1 set A, 2 set B, 3 unequal
+    input  logic [2:0]  cmd_level,
     input  logic [7:0]  cmd_n,
     input  logic [9:0]  cmd_sad,       // start address in capacity units
     output logic [15:0] rejected,
@@ -53,12 +53,13 @@ module synwave_dab_encoder (
     logic         low_bit, high_bit;
 
     logic        supported;
-    logic [11:0] l1, l2;
-    logic [4:0]  pi1, pi2;
+    logic [11:0] l1, l2, l3, l4;
+    logic [4:0]  pi1, pi2, pi3, pi4;
+    logic [3:0]  zeros;
     logic [16:0] output_bits;
     synwave_dab_profile profile (
         .kind(cmd_op == OP_FIC ? 2'd0 : cmd_kind), .level(cmd_level), .n(cmd_n), .supported(supported), .l1(l1), .l2(l2),
-        .pi1(pi1), .pi2(pi2), .output_bits(output_bits)
+        .l3(l3), .l4(l4), .pi1(pi1), .pi2(pi2), .pi3(pi3), .pi4(pi4), .padding(zeros), .output_bits(output_bits)
     );
 
     wire [10:0]  units = {1'b0, output_bits[15:6]};
@@ -76,7 +77,8 @@ module synwave_dab_encoder (
 
     logic coder_busy, coded_valid, coded_ready, coded_bit, coded_last;
     synwave_dab_coder coder (
-        .clk(clk), .rst_n(rst_n), .start(start_code), .l1(l1), .l2(l2), .pi1(pi1), .pi2(pi2), .busy(coder_busy),
+        .clk(clk), .rst_n(rst_n), .start(start_code), .l1(l1), .l2(l2), .l3(l3), .l4(l4), .pi1(pi1), .pi2(pi2),
+        .pi3(pi3), .pi4(pi4), .padding(zeros), .busy(coder_busy),
         .in_valid(in_valid), .in_ready(in_ready), .in_byte(in_byte), .out_valid(coded_valid), .out_ready(coded_ready),
         .out_bit(coded_bit), .out_last(coded_last)
     );
