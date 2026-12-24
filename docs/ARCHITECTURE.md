@@ -33,7 +33,7 @@ The control register bank is unchanged: its sticky fault bit is a copy that take
 
 ## DAB chain and output blocks
 
-In simulation only, not synthesised or timed and without pins: the DAB chain from the bytes of the sub-channels to I/Q (channel coding, time interleaving, frame assembly, OFDM), the sum of carriers with its ramp and mute, the parallel output of the smaller variant and the JESD204B transport and link layers. The sum and the two outputs are not joined to the chain or to the transmit guard. See [DSP.md](https://github.com/JuanenRac/SYNWAVE-FPGA/blob/main/docs/DSP.md).
+In simulation only, not synthesised or timed and without pins: the DAB chain from ETI(NI) or the bytes of the sub-channels to I/Q (demultiplexer, channel coding, time interleaving, frame assembly, OFDM), the sum of carriers with its ramp and mute, the parallel output of the smaller variant and the JESD204B transport and link layers. The sum and the two outputs are not joined to the chain or to the transmit guard. See [DSP.md](https://github.com/JuanenRac/SYNWAVE-FPGA/blob/main/docs/DSP.md).
 
 ## Today
 

@@ -10,6 +10,7 @@
 #include <string>
 
 #include "dab_chain_model.hpp"
+#include "dab_eti_model.hpp"
 #include "dab_scenario.hpp"
 #include "output_model.hpp"
 
@@ -26,7 +27,7 @@ void require(bool good, const char* what) {
 
 struct File {
     std::FILE* f;
-    File(const std::string& directory, const char* name) : f(std::fopen((directory + "/" + name).c_str(), "w")) {
+    File(const std::string& directory, const char* name) : f(std::fopen((directory + "/" + name).c_str(), "wb")) {
         require(f != nullptr, name);
     }
     ~File() { std::fclose(f); }
@@ -178,6 +179,30 @@ void chain_vectors(const std::string& dir) {
     }
 }
 
+// The two ETI streams of the demultiplexer: the bytes, the I/Q the chain has to give and, for each, the counters.
+void eti_vectors(const std::string& dir) {
+    for (const bool faults : {false, true}) {
+        const std::string name = faults ? "eti_faults" : "eti_clean";
+        const dab::EtiStream stream = dab::eti_stream(faults);
+        File bytes(dir, (name + ".hex").c_str()), iq(dir, (name + "_iq.hex").c_str()), counts(dir, (name + "_counts.txt").c_str());
+        File binary(dir, (name + ".eti").c_str());
+        for (const auto b : stream.bytes) std::fprintf(bytes.f, "%02x\n", b);
+        // The stream as a file too, so that an analyzer can read the frames of the clean one.
+        require(std::fwrite(stream.bytes.data(), 1, stream.bytes.size(), binary.f) == stream.bytes.size(), "ETI file");
+        std::fprintf(counts.f, "+bytes=%zu +used=%u +bad=%u +dropped=%u +padded=%u +rejected=%u\n", stream.bytes.size(),
+                     stream.used, stream.bad, stream.dropped, stream.padded, stream.rejected);
+        dab::Interleaver interleaver;
+        const dab::Ofdm ofdm;
+        for (const auto& cifs : stream.frames) {
+            for (const dab::Iq& sample : ofdm.modulate(dab::frame_bits(cifs, interleaver))) {
+                Word().add(static_cast<std::uint16_t>(sample.i), 16).add(static_cast<std::uint16_t>(sample.q), 16).line(iq.f);
+            }
+        }
+    }
+    const std::uint8_t check[9] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
+    require(dab::eti_crc(check, sizeof check) == 0xD64E, "CRC of ETI: check value");
+}
+
 void sum_vectors(const std::string& dir) {
     File in(dir, "sum_in.hex"), expected(dir, "sum_exp.hex");
     dab::Random random;
@@ -249,6 +274,7 @@ int main(int argc, char** argv) {
     profile_vectors(dir);
     coder_vectors(dir);
     chain_vectors(dir);
+    eti_vectors(dir);
     sum_vectors(dir);
     jesd_vectors(dir);
     std::puts("MODEL=PASS");

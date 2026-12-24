@@ -40,7 +40,11 @@ The testbench compares the multiplex and the I/Q with a fixed-point twin of the 
 - The testbench compares **every sample of a frame** with a reference computed in floating point from the formulas of the standard: the largest difference allowed is **2 LSB** of the 16-bit output, on I and on Q. The runner also demodulates the simulated frame and requires every bit back.
 - A second frame is taken at a fixed pace to check that there is no gap and that nothing comes out while `tx_enable` is 0.
 
-## DAB chain: from bytes to I/Q
+## DAB chain: from ETI to I/Q
+
+`rtl/synwave_dab_eti_tx.sv` is the whole chain of one ensemble: the bytes of ETI(NI) frames (ETSI ETS 300 799, mode I) in, I/Q out. In simulation only.
+
+`rtl/synwave_dab_eti.sv` finds each frame by its synchronisation word and uses it only when both CRCs, the lengths, the mode and the FIC are right; a wrong header is left at once. The frame phase places the four CIFs of a transmission frame. Once a first frame has been used, a wrong or missing frame becomes an empty CIF (zero FIC, no sub-channels), which keeps the time of the multiplex; before that, frames that do not start a transmission frame are dropped. It has one buffer of 6144 bytes and counts what it used, refused, dropped and padded. TIST, ERR and MNSC are not used.
 
 | Block | File | What it does |
 |---|---|---|
@@ -49,6 +53,7 @@ The testbench compares the multiplex and the I/Q with a fixed-point twin of the 
 | Time interleaver | `rtl/synwave_dab_interleaver.sv` | By position in the CIF, over 16 CIFs |
 | Encoder | `rtl/synwave_dab_encoder.sv` | Four CIFs to the 75 data symbols: FIC, sub-channels, padding; refuses what cannot be done |
 | Chain | `rtl/synwave_dab_tx.sv` | Encoder and OFDM modulator |
+| ETI input | `rtl/synwave_dab_eti.sv` | Demultiplexer of ETI(NI), in front of the chain |
 
 The reference is an integer model in C++ (`tb/model/dab_chain_model.hpp`), stage by stage. The testbenches ask for **the same bits**, without tolerance:
 
@@ -57,7 +62,13 @@ The reference is an integer model in C++ (`tb/model/dab_chain_model.hpp`), stage
 
 The workflow also compares the C++ model with the floating-point reference model of SYNWAVE-MUX at a fixed commit, written apart: 719 coded sub-channels and the FIC bit for bit, and the samples of the five frames within 2 LSB.
 
-Missing: unequal error protection (refused), TII, the check of the input frames (CRC, time, CIF count), the history of a sub-channel that moves in a reconfiguration, double buffering (the encoder does not receive while it sends), interpolation to the converter rate and the shift of each ensemble to its frequency. The frame and interleaver memories are written as plain arrays; a device would need block and external memory.
+### From ETI and back
+
+The testbench `tb/synwave_dab_eti_tx_tb.sv` compares every I/Q sample with the integer model, for a clean stream and for one with leading rubbish, a wrong header CRC, a wrong data CRC, a missing frame and a sub-channel that is refused.
+
+With `--mux` and `--tools` the runner also takes an ETI(NI) stream of SYNWAVE-MUX (random bytes as sub-channel data) through the logic. `tb/model/dab_receive.py`, a receiver written for this bench, demodulates the capture, decodes it with the sub-channels the FIC describes and writes ETI(NI) again: the FIC of 20 CIFs and the sub-channels of the 5 CIFs that can be de-interleaved in full have to be the bytes sent, and SYNWAVE-TOOLS has to read the stream without errors. The I/Q is also compared with the floating-point modulator of SYNWAVE-MUX. The receiver has no synchronisation and sees no noise or channel, so this shows nothing about radio reception.
+
+Missing: unequal error protection (refused), TII, the time stamp of the input frames, the history of a sub-channel that moves in a reconfiguration, double buffering (the encoder does not receive while it sends), interpolation to the converter rate and the shift of each ensemble to its frequency. The frame and interleaver memories are written as plain arrays; a device would need block and external memory.
 
 ## Output blocks
 
