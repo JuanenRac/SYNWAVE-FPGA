@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Frame checker in simulation (`rtl/synwave_frame_check.sv`) with the definitions SYNWAVE-CORE generates (`rtl/synwave_frame_pkg.sv`, copied by `tools/sync_frame.py`): size, magic, both CRC-32C, version, type, flags and length, on the same 29 cases as the C++ and Python codecs (`tb/run_frame_sim.py`). Not joined to a mailbox; not synthesised or timed.
+
 ## [0.0.2] - DAB chain and output blocks in simulation
 
 - The build and test launchers run the same benches as the CI (mute check, SWCTRL registers and holdover guard added).
