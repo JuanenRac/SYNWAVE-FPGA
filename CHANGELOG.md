@@ -13,6 +13,10 @@ All notable changes to this project are documented here.
 
 ### Added
 
+- Latched safety faults in their own clock (`rtl/synwave_safety_latch.sv`): a bus reset does not reach them, so the causes, the first fault and its time survive it; a pulse of one period is latched, a cause takes the permission away without waiting for the clock, and only a request that cites every latched fault clears them, never while a cause is present. `rtl/synwave_fault_view.sv` copies the word to the bus clock and rebuilds it after a bus reset. Simulated together with the control register bank and the transmit guard.
+- Frame mailbox of the control register bank (`rtl/synwave_mailbox.sv`): buffer, length, doorbell and counters; a full box cannot be overwritten and a length out of range is refused. It does not decode frames.
+- DMA reader of one channel with a time limit (`rtl/synwave_dma_reader.sv`): late, missing, short, long or failed answers and badly formed commands put the channel in fault, and a late answer is dropped by its tag. Testbench against a memory model with random delays.
+- The "Safety and host link simulation" workflow runs the three testbenches. All of it in simulation only: not synthesised or timed, without pins or a PCIe endpoint.
 - Frame release for a single frequency network (`rtl/synwave_sfn_release.sv`): a sample counter, 1PPS capture and checking, the delay of the site, late and early frames, holdover and a latched cut that only a new order clears. Its testbench runs in the "DSP simulation" workflow. In simulation only; not wired to the transmit guard.
 
 ## [0.0.1] - First release
