@@ -14,6 +14,10 @@ All notable changes to this project are documented here.
 
 ### Added
 
+- DAB mode I chain in simulation: puncturing profiles (`rtl/synwave_dab_profile.sv`), energy dispersal and punctured convolutional code (`rtl/synwave_dab_coder.sv`), time interleaver (`rtl/synwave_dab_interleaver.sv`), assembly of the transmission frame (`rtl/synwave_dab_encoder.sv`) and the chain up to I/Q (`rtl/synwave_dab_tx.sv`). Equal error protection only; no TII and no interpolation to a converter rate.
+- Integer C++ model of the chain, compared with the logic bit for bit over five transmission frames, and with the reference model of SYNWAVE-MUX.
+- Sum of carriers with gains, ramp and mute (`rtl/synwave_carrier_sum.sv`), the parallel output of the smaller variant (`rtl/synwave_eco_out.sv`) and the JESD204B transport and link layers (`rtl/synwave_jesd_tx.sv`), in simulation only; not checked against a converter or a vendor core, and not wired to the transmit guard.
+- The "DAB chain simulation" workflow runs them; every testbench ends with a failure if it does not finish.
 - Latched safety faults in their own clock (`rtl/synwave_safety_latch.sv`): a bus reset does not reach them, so the causes, the first fault and its time survive it; a pulse of one period is latched, a cause takes the permission away without waiting for the clock, and only a request that cites every latched fault clears them, never while a cause is present. `rtl/synwave_fault_view.sv` copies the word to the bus clock and rebuilds it after a bus reset. Simulated together with the control register bank and the transmit guard.
 - Frame mailbox of the control register bank (`rtl/synwave_mailbox.sv`): buffer, length, doorbell and counters; a full box cannot be overwritten and a length out of range is refused. It does not decode frames.
 - DMA reader of one channel with a time limit (`rtl/synwave_dma_reader.sv`): late, missing, short, long or failed answers and badly formed commands put the channel in fault, and a late answer is dropped by its tag. Testbench against a memory model with random delays.
