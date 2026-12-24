@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- README (eight languages) and architecture page: what the repository does today and the current number of automated tests.
+- CI: a push starts the workflow only on `main`, so a pull request is checked once.
 - Unequal error protection of DAB audio in the DAB chain (simulation): the 64 profiles (`rtl/synwave_dab_uep.sv`), four puncturing parts and padding bits in the coder, the short form of the protection in the ETI input. Compared with the integer model and, bit for bit, with the coder of SYNWAVE-MUX; the end-to-end check carries one such sub-channel. The level of a sub-channel command is now three bits wide.
 - ETI(NI) input of the DAB chain in simulation: `rtl/synwave_dab_eti.sv` finds the frames, checks their two CRCs, lengths, mode and FIC, places them by their frame phase and drives the encoder; a wrong or missing frame becomes an empty CIF. `rtl/synwave_dab_eti_tx.sv` joins it to the chain, from the bytes of ETI to I/Q. Compared with the integer model sample by sample, also with wrong, missing and rejected parts. Not synthesised or timed, without pins and not wired to the transmit guard.
 - End-to-end check of the DAB chain in simulation: an ETI(NI) stream of SYNWAVE-MUX goes through the logic, a receiver for the testbench (`tb/model/dab_receive.py`, no synchronisation or noise) reads the I/Q back into ETI(NI), the FIC and the sub-channel bytes have to be the ones sent, SYNWAVE-TOOLS reads the result and the I/Q is compared with the modulator of SYNWAVE-MUX.
