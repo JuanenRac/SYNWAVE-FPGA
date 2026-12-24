@@ -123,6 +123,7 @@ module synwave_dma_reader_tb;
             cycles($urandom(seed) % 3);
             send(tag, pattern(address + 4 * w), w == words - 1, 1'b0);
         end
+        cycles(1);    // `done` is counted on the next edge
     endtask
 
     task automatic expect_fault(input logic [2:0] expected, input string what);
@@ -138,6 +139,11 @@ module synwave_dma_reader_tb;
         check(!fault && cause == 0 && cmd_ready, "usable after a flush");
         errors_before = error_count;
     endtask
+
+    // A bench that waits for something that never comes fails instead of hanging.
+    initial begin
+        #2_000_000 $fatal(1, "synwave_dma_reader_tb did not finish");
+    end
 
     initial begin
         logic [63:0] address;

@@ -43,6 +43,11 @@ module synwave_mailbox_tb;
         r_free = 1'b0;
     endtask
 
+    // A bench that waits for something that never comes fails instead of hanging.
+    initial begin
+        #2_000_000 $fatal(1, "synwave_mailbox_tb did not finish");
+    end
+
     initial begin
         repeat (3) @(negedge clk);
         rst_n = 1'b1;

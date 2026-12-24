@@ -138,6 +138,11 @@ module synwave_safety_latch_tb;
         cycles(4);
     endtask
 
+    // A bench that waits for something that never comes fails instead of hanging.
+    initial begin
+        #2_000_000 $fatal(1, "synwave_safety_latch_tb did not finish");
+    end
+
     initial begin
         cycles(2);
         check(!safe_ok && !tx_enable, "nothing is allowed during configuration");
