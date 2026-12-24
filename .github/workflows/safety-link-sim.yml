@@ -45,3 +45,7 @@ jobs:
         run: |
           iverilog -g2012 -Wall -o dma_reader_tb.vvp rtl/synwave_dma_reader.sv tb/synwave_dma_reader_tb.sv
           vvp -N dma_reader_tb.vvp
+      - name: Level ceiling
+        run: |
+          iverilog -g2012 -Wall -o level_ceiling_tb.vvp rtl/synwave_level_ceiling.sv tb/synwave_level_ceiling_tb.sv
+          vvp -N level_ceiling_tb.vvp
