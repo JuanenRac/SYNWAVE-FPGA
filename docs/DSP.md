@@ -48,7 +48,7 @@ The testbench compares the multiplex and the I/Q with a fixed-point twin of the 
 
 | Block | File | What it does |
 |---|---|---|
-| Profile | `rtl/synwave_dab_profile.sv` | Puncturing profile of the FIC and of equal error protection, sets A and B |
+| Profile | `rtl/synwave_dab_profile.sv` | Puncturing profile of the FIC, of equal error protection, sets A and B, and of unequal protection (`rtl/synwave_dab_uep.sv`) |
 | Coder | `rtl/synwave_dab_coder.sv` | Energy dispersal, convolutional code and puncturing, one bit per clock |
 | Time interleaver | `rtl/synwave_dab_interleaver.sv` | By position in the CIF, over 16 CIFs |
 | Encoder | `rtl/synwave_dab_encoder.sv` | Four CIFs to the 75 data symbols: FIC, sub-channels, padding; refuses what cannot be done |
@@ -57,10 +57,10 @@ The testbench compares the multiplex and the I/Q with a fixed-point twin of the 
 
 The reference is an integer model in C++ (`tb/model/dab_chain_model.hpp`), stage by stage. The testbenches ask for **the same bits**, without tolerance:
 
-- the profile for every kind, level and bit rate, and 27 codewords up to a whole CIF;
-- five transmission frames of a made-up ensemble of five sub-channels, so that the time interleaving is full: every bit pair given to the modulator and every I/Q sample. Nine commands that must be refused are mixed in.
+- the profile for every kind, level and bit rate, and 34 codewords up to a whole CIF;
+- five transmission frames of a made-up ensemble of six sub-channels, so that the time interleaving is full: every bit pair given to the modulator and every I/Q sample. Ten commands that must be refused are mixed in.
 
-The workflow also compares the C++ model with the floating-point reference model of SYNWAVE-MUX at a fixed commit, written apart: 719 coded sub-channels and the FIC bit for bit, and the samples of the five frames within 2 LSB.
+The workflow also compares the C++ model with the floating-point reference model of SYNWAVE-MUX at a fixed commit, written apart: every equal protection profile, the 64 of unequal protection and the FIC bit for bit, and the samples of the five frames within 2 LSB.
 
 ### From ETI and back
 
@@ -68,7 +68,7 @@ The testbench `tb/synwave_dab_eti_tx_tb.sv` compares every I/Q sample with the i
 
 With `--mux` and `--tools` the runner also takes an ETI(NI) stream of SYNWAVE-MUX (random bytes as sub-channel data) through the logic. `tb/model/dab_receive.py`, a receiver written for this bench, demodulates the capture, decodes it with the sub-channels the FIC describes and writes ETI(NI) again: the FIC of 20 CIFs and the sub-channels of the 5 CIFs that can be de-interleaved in full have to be the bytes sent, and SYNWAVE-TOOLS has to read the stream without errors. The I/Q is also compared with the floating-point modulator of SYNWAVE-MUX. The receiver has no synchronisation and sees no noise or channel, so this shows nothing about radio reception.
 
-Missing: unequal error protection (refused), TII, the time stamp of the input frames, the history of a sub-channel that moves in a reconfiguration, double buffering (the encoder does not receive while it sends), interpolation to the converter rate and the shift of each ensemble to its frequency. The frame and interleaver memories are written as plain arrays; a device would need block and external memory.
+Missing: TII, the time stamp of the input frames, the history of a sub-channel that moves in a reconfiguration, double buffering (the encoder does not receive while it sends), interpolation to the converter rate and the shift of each ensemble to its frequency. The frame and interleaver memories are written as plain arrays; a device would need block and external memory.
 
 ## Output blocks
 

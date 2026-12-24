@@ -15,12 +15,13 @@ ROOT = HERE.parent.parent
 sys.path.insert(0, str(HERE))
 
 import dab_model  # noqa: E402
+import dab_uep  # noqa: E402
 import fm_model  # noqa: E402
 
 
 class Tables(unittest.TestCase):
     def test_committed_tables_are_the_generated_ones(self) -> None:
-        for name, make in {**fm_model.TABLES, **dab_model.TABLES}.items():
+        for name, make in {**fm_model.TABLES, **dab_model.TABLES, **dab_uep.TABLES}.items():
             with self.subTest(name):
                 self.assertEqual((ROOT / name).read_text(encoding="ascii"), make())
 
@@ -39,6 +40,15 @@ class Fm(unittest.TestCase):
         scene = fm_model.scenarios()["stereo"]
         mpx, iq, _ = fm_model.run(scene["audio"], fm_model.bit_pattern(), **{**scene["settings"], "pilot": 4000})
         self.assertNotEqual(fm_model.check("stereo", mpx, iq), [])
+
+
+class Uep(unittest.TestCase):
+    def test_every_row_fills_its_capacity_units_and_carries_its_bit_rate(self) -> None:
+        for rate, level, size, parts, pis, padding in dab_uep.ROWS:
+            with self.subTest(rate=rate, level=level):
+                self.assertEqual(32 * sum(parts), 24 * rate)  # data bits of 24 ms
+                self.assertEqual(4 * sum(n * (8 + pi) for n, pi in zip(parts, pis, strict=True)) + 12 + padding, 64 * size)
+        self.assertEqual(len({(rate, level) for rate, level, *_ in dab_uep.ROWS}), 64)
 
 
 class Dab(unittest.TestCase):

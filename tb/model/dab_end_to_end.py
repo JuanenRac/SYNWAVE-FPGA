@@ -19,8 +19,9 @@ import dab_receive
 
 FRAMES = 20                                     # CIFs sent through the logic: five transmission frames
 # Sub-channel, bit rate and protection of the made-up ensemble.
-SUBCHANNELS = ((1, 64, "level = 3"), (2, 32, "level = 1"), (5, 96, "protection = eep-b\nlevel = 2"))
-SERVICES = {0x4001: "Radio One", 0x4002: "Radio Two", 0x4003: "Radio Three"}
+SUBCHANNELS = ((1, 64, "level = 3"), (2, 32, "level = 1"), (5, 96, "protection = eep-b\nlevel = 2"),
+               (7, 48, "protection = uep\nlevel = 3"))
+SERVICES = {0x4001: "Radio One", 0x4002: "Radio Two", 0x4003: "Radio Three", 0x4004: "Radio Four"}
 
 
 def write_configuration(work: Path) -> Path:
@@ -35,7 +36,8 @@ def write_configuration(work: Path) -> Path:
         settings += f"input.{ident} = file:input{ident}.bin\n"
     for number, (service, label) in enumerate(SERVICES.items()):
         ensemble += f"\n[service {service:X}]\nlabel = {label}\nshort_label = {label.split()[1]}\n"
-        ensemble += f"component = {SUBCHANNELS[number][0]} dab+\n"
+        kind = "dab" if "uep" in SUBCHANNELS[number][2] else "dab+"      # DAB audio is the one with unequal protection
+        ensemble += f"component = {SUBCHANNELS[number][0]} {kind}\n"
     (work / "mux.cfg").write_text(ensemble, encoding="ascii")
     (work / "muxd.conf").write_text(settings, encoding="ascii")
     for stale in ("mux.eti", "mux.cf32"):
@@ -80,7 +82,8 @@ def check(work: Path, tools: Path) -> None:
         frame = sent[number]
         for stream in frame.streams:
             require(cif[stream.scid] == stream.data, f"CIF {number}, sub-channel {stream.scid}: the bytes differ")
-        streams = [frames.Stream(s.ident, s.start, 0x20 | s.option << 2 | s.level, cif[s.ident])
+        streams = [frames.Stream(s.ident, s.start, 0x10 | s.level if s.index >= 0 else 0x20 | s.option << 2 | s.level,
+                                 cif[s.ident])
                    for s in sorted(heard.subchannels.values(), key=lambda s: s.start)]
         out = frames.Frame(count=number, count_modulus=250, frame_phase=number % 8, mode_id=1, stat=0xFF, fic=heard.fics[number],
                            tsta=None, mnsc=0xFFFF, sync=eti.FSYNC[number % 2])

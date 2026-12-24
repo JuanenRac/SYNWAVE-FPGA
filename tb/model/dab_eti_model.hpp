@@ -27,11 +27,11 @@ inline std::uint16_t eti_crc(const std::uint8_t* data, std::size_t size) {
     return static_cast<std::uint16_t>(~crc);
 }
 
-// Protection field of a sub-channel: long form for sets A and B; `kUep` gives a short form (unequal protection).
+// Protection field of a sub-channel: long form for sets A and B; short form for unequal protection (table switch 0).
 inline unsigned eti_tpl(const SubChannel& s) {
     if (s.kind == kEepA) return 0x20U | s.level;
     if (s.kind == kEepB) return 0x24U | s.level;
-    return 0x02U;
+    return 0x10U | s.level;
 }
 
 // Frame `index` of a multiplex: FCT counts modulo 250, FP modulo 8. The length of every sub-channel is a multiple of 8 bytes.
@@ -86,7 +86,7 @@ inline void append(Bytes& to, const Bytes& more) { to.insert(to.end(), more.begi
 
 // Clean: five transmission frames from CIF 0. With faults: the same service, preceded by bytes that are no frame and by two
 // good frames that do not start a transmission frame; CIF 16 with a wrong header CRC, CIF 17 with a wrong data CRC and CIF 18
-// missing; and in every CIF a sub-channel with unequal protection, which is rejected. The faults come after the sixteenth CIF
+// missing; and in every CIF a sub-channel with a protection that does not exist (unequal, 8 kbit/s), which is rejected. The faults come after the sixteenth CIF
 // so that every slot of the time interleaver has been written.
 inline EtiStream eti_stream(bool faults) {
     EtiStream out;
@@ -106,7 +106,7 @@ inline EtiStream eti_stream(bool faults) {
         for (std::size_t c = 0; c < kCifsPerFrame; ++c) {
             const unsigned index = static_cast<unsigned>(t * kCifsPerFrame + c);
             Cif sent = cifs[c];
-            if (faults) sent.streams.insert(sent.streams.begin() + 1, SubChannel{kUep, 0, 0, 600, random.bytes(8 * 24)});
+            if (faults) sent.streams.insert(sent.streams.begin() + 1, SubChannel{kUep, 0, 0, 600, random.bytes(24)});
             Bytes frame = eti_frame(sent, index);
             const bool lost = faults && index >= 16 && index <= 18;
             if (faults && index == 16) frame[4] ^= 0x01;    // header CRC

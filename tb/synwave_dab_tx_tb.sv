@@ -18,7 +18,8 @@ module synwave_dab_tx_tb;
     logic cmd_valid = 1'b0;
     logic in_valid = 1'b0;
     logic cmd_ready, in_ready, out_valid, clipped;
-    logic [1:0]  cmd_op = 2'd0, cmd_kind = 2'd0, cmd_level = 2'd0;
+    logic [1:0]  cmd_op = 2'd0, cmd_kind = 2'd0;
+    logic [2:0]  cmd_level = 3'd0;
     logic [7:0]  cmd_n = 8'd0, in_byte = 8'd0;
     logic [9:0]  cmd_sad = 10'd0;
     logic [15:0] rejected;
@@ -78,9 +79,9 @@ module synwave_dab_tx_tb;
                 waited = waited + 1;
                 if (waited > 5_000_000) $fatal(1, "command %0d is never accepted", c);
             end
-            {cmd_op, cmd_kind, cmd_level, cmd_n, cmd_sad} = commands[c][23:0];
-            length = commands[c][36:24];
-            must_reject = must_reject + commands[c][37];
+            {cmd_op, cmd_kind, cmd_level, cmd_n, cmd_sad} = commands[c][24:0];
+            length = commands[c][37:25];
+            must_reject = must_reject + commands[c][38];
             cmd_valid = 1'b1;
             @(negedge clk);
             cmd_valid = 1'b0;
@@ -111,7 +112,7 @@ module synwave_dab_tx_tb;
         end
         repeat (200) @(negedge clk);
         if (got_pairs != PAIRS || out_valid !== 1'b0) $fatal(1, "%0d pairs taken", got_pairs);
-        if (must_reject != 9) $fatal(1, "%0d commands to reject in the vectors", must_reject);
+        if (must_reject != 10) $fatal(1, "%0d commands to reject in the vectors", must_reject);
         if (clipped !== 1'b0) $fatal(1, "the output was clipped");
         $display("%0d transmission frames: %0d bit pairs and %0d samples equal to the model, %0d commands rejected",
                  FRAMES, got_pairs, got_samples, rejected);

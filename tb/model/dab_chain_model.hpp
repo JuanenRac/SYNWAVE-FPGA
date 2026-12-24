@@ -4,7 +4,7 @@
 // CERN-OHL-S-2.0 - see LICENSE
 // =============================================================================
 // Integer host model of the DAB transmission mode I chain (ETSI EN 300 401), stage by stage, the twin of the logic in rtl/:
-// energy dispersal, punctured convolutional code (equal protection, sets A and B), time interleaving, assembly of the
+// energy dispersal, punctured convolutional code (equal and unequal protection), time interleaving, assembly of the
 // transmission frame and the fixed-point OFDM modulator. Every stage gives the same bits the logic has to give.
 #pragma once
 
@@ -14,6 +14,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <vector>
+
+#include "dab_uep_table.hpp"
 
 namespace synwave::fpga::dab {
 
@@ -39,11 +41,15 @@ enum Kind : unsigned { kFic = 0, kEepA = 1, kEepB = 2, kUep = 3 };
 struct Profile {
     bool supported = false;
     unsigned l1 = 0, l2 = 0, pi1 = 0, pi2 = 0;
-    unsigned input_bytes() const { return (l1 + l2) * 4; }
-    unsigned output_bits() const { return l1 * 4 * (8 + pi1) + l2 * 4 * (8 + pi2) + 12; }
+    unsigned l3 = 0, l4 = 0, pi3 = 0, pi4 = 0, padding = 0;  // unequal protection only
+    unsigned input_bytes() const { return (l1 + l2 + l3 + l4) * 4; }
+    unsigned output_bits() const {
+        return l1 * 4 * (8 + pi1) + l2 * 4 * (8 + pi2) + l3 * 4 * (8 + pi3) + l4 * 4 * (8 + pi4) + 12 + padding;
+    }
 };
 
-// level is 0..3 for levels 1 to 4; n is the bit rate divided by 8 kbit/s (set A) or by 32 kbit/s (set B).
+// level is 0..3 for levels 1 to 4 (0..4 for levels 1 to 5 of unequal protection); n is the bit rate divided by 8 kbit/s
+// (set A and unequal protection) or by 32 kbit/s (set B).
 inline Profile profile(unsigned kind, unsigned level, unsigned n) {
     Profile p;
     if (kind == kFic) {
@@ -56,6 +62,12 @@ inline Profile profile(unsigned kind, unsigned level, unsigned n) {
     } else if (kind == kEepB && n >= 1 && n <= 57 && level <= 3) {
         const unsigned first[4] = {10, 6, 4, 2};
         p = Profile{true, 24 * n - 3, 3, first[level], first[level] - 1};
+    } else if (kind == kUep) {
+        for (const UepRow& r : kUepRows) {
+            if (r.rate == n * 8 && r.level == level + 1) {
+                p = Profile{true, r.l[0], r.l[1], r.pi[0], r.pi[1], r.l[2], r.l[3], r.pi[2], r.pi[3], r.padding};
+            }
+        }
     }
     if (p.supported && p.output_bits() > kCifBits) p = Profile();  // it does not fit in a CIF
     return p;
@@ -85,7 +97,8 @@ inline Bits code(const Bytes& in, const Profile& p) {
         // How many of the four mother bits are kept: the puncturing vectors of table 13, written as a rule.
         unsigned kept = 2;  // the tail, 1100
         if (i < data) {
-            const unsigned pi = i / 32 < p.l1 ? p.pi1 : p.pi2;
+            const std::size_t block = i / 32;
+            const unsigned pi = block < p.l1 ? p.pi1 : block < p.l1 + p.l2 ? p.pi2 : block < p.l1 + p.l2 + p.l3 ? p.pi3 : p.pi4;
             const unsigned group = i % 8;
             const unsigned rank = ((group & 1U) << 2) | (group & 2U) | (group >> 2);
             kept = 1 + pi / 8 + (rank < pi % 8 ? 1 : 0);
@@ -96,6 +109,7 @@ inline Bits code(const Bytes& in, const Profile& p) {
             out.push_back(static_cast<std::uint8_t>(parity));
         }
     }
+    out.insert(out.end(), p.padding, 0);
     return out;
 }
 

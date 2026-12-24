@@ -21,10 +21,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 WORK = ROOT / "build" / "dab"
 CXX = ("g++", "-std=c++17", "-O2", "-Wall", "-Wextra", "-Werror", "-Itb/model")
-CHAIN = ("synwave_dab_profile", "synwave_dab_coder", "synwave_dab_interleaver", "synwave_dab_encoder", "synwave_dab_ofdm",
+CHAIN = ("synwave_dab_uep", "synwave_dab_profile", "synwave_dab_coder", "synwave_dab_interleaver", "synwave_dab_encoder", "synwave_dab_ofdm",
          "synwave_dab_tx")
 BENCHES = {
-    "synwave_dab_coder": ("synwave_dab_profile", "synwave_dab_coder"),
+    "synwave_dab_coder": ("synwave_dab_uep", "synwave_dab_profile", "synwave_dab_coder"),
     "synwave_carrier_sum": ("synwave_carrier_sum",),
     "synwave_eco_out": ("synwave_eco_out",),
     "synwave_jesd_tx": ("synwave_jesd_tx",),

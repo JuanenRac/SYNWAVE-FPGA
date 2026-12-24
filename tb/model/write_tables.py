@@ -7,10 +7,11 @@
 from pathlib import Path
 
 import dab_model
+import dab_uep
 import fm_model
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 
-for name, make in {**fm_model.TABLES, **dab_model.TABLES}.items():
+for name, make in {**fm_model.TABLES, **dab_model.TABLES, **dab_uep.TABLES}.items():
     (ROOT / name).write_bytes(make().encode("ascii"))
     print(name)

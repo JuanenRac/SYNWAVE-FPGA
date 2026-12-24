@@ -27,7 +27,8 @@ module synwave_dab_eti_tx (
     output logic               clipped
 );
     logic       cmd_valid, cmd_ready, data_valid, data_ready;
-    logic [1:0] cmd_op, cmd_kind, cmd_level;
+    logic [1:0] cmd_op, cmd_kind;
+    logic [2:0] cmd_level;
     logic [7:0] cmd_n, data_byte;
     logic [9:0] cmd_sad;
 

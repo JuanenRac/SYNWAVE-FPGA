@@ -14,18 +14,21 @@ module synwave_dab_coder_tb;
     logic in_valid = 1'b0;
     logic out_ready = 1'b0;
     logic busy, in_ready, out_valid, out_bit, out_last, supported;
-    logic [1:0]  kind = 2'd0, level = 2'd0;
+    logic [1:0]  kind = 2'd0;
+    logic [2:0]  level = 3'd0;
     logic [7:0]  n = 8'd0, in_byte = 8'd0;
-    logic [11:0] l1, l2;
-    logic [4:0]  pi1, pi2;
+    logic [11:0] l1, l2, l3, l4;
+    logic [4:0]  pi1, pi2, pi3, pi4;
+    logic [3:0]  padding;
     logic [16:0] output_bits;
 
     synwave_dab_profile profile (
-        .kind(kind), .level(level), .n(n), .supported(supported), .l1(l1), .l2(l2), .pi1(pi1), .pi2(pi2),
-        .output_bits(output_bits)
+        .kind(kind), .level(level), .n(n), .supported(supported), .l1(l1), .l2(l2), .l3(l3), .l4(l4), .pi1(pi1), .pi2(pi2),
+        .pi3(pi3), .pi4(pi4), .padding(padding), .output_bits(output_bits)
     );
     synwave_dab_coder dut (
-        .clk(clk), .rst_n(rst_n), .start(start), .l1(l1), .l2(l2), .pi1(pi1), .pi2(pi2), .busy(busy), .in_valid(in_valid),
+        .clk(clk), .rst_n(rst_n), .start(start), .l1(l1), .l2(l2), .l3(l3), .l4(l4), .pi1(pi1), .pi2(pi2),
+        .pi3(pi3), .pi4(pi4), .padding(padding), .busy(busy), .in_valid(in_valid),
         .in_ready(in_ready), .in_byte(in_byte), .out_valid(out_valid), .out_ready(out_ready), .out_bit(out_bit),
         .out_last(out_last)
     );
@@ -37,10 +40,10 @@ module synwave_dab_coder_tb;
         $fatal(1, "watchdog: the testbench did not finish");
     end
 
-    logic [43:0] profiles [0:4095];
+    logic [69:0] profiles [0:8191];
     logic [27:0] cases [0:63];
     logic [7:0]  bytes [0:65535];
-    logic        bits [0:262143];
+    logic        bits [0:524287];
     integer count, c, i, at_byte = 0, at_bit = 0, fed, got, wanted_bytes, wanted_bits, ticks = 0, waited;
     reg [2047:0] directory;
 
@@ -52,12 +55,12 @@ module synwave_dab_coder_tb;
         $readmemh($sformatf("%0s/coder_bytes.hex", directory), bytes);
         $readmemh($sformatf("%0s/coder_bits.hex", directory), bits);
 
-        for (i = 0; i < 4096; i = i + 1) begin
-            kind = i[11:10];
-            level = i[9:8];
+        for (i = 0; i < 8192; i = i + 1) begin
+            kind = i[12:11];
+            level = i[10:8];
             n = i[7:0];
             #1;
-            if (supported !== profiles[i][41] || l1 !== profiles[i][40:29] || l2 !== profiles[i][28:17] ||
+            if (supported !== profiles[i][69] || {l1, l2, l3, l4} !== profiles[i][68:21] || padding !== profiles[i][20:17] ||
                 output_bits !== profiles[i][16:0])
                 $fatal(1, "profile kind %0d level %0d n %0d: %b %0d %0d %0d", kind, level, n, supported, l1, l2, output_bits);
         end
@@ -66,8 +69,8 @@ module synwave_dab_coder_tb;
         rst_n = 1'b1;
         @(negedge clk);
         for (c = 0; c < count; c = c + 1) begin
-            {kind, level, n} = cases[c][11:0];
-            wanted_bytes = cases[c][24:12];
+            {kind, level, n} = cases[c][12:0];
+            wanted_bytes = cases[c][25:13];
             #1;
             if (supported !== 1'b1) $fatal(1, "case %0d is not supported", c);
             wanted_bits = output_bits;
@@ -99,7 +102,7 @@ module synwave_dab_coder_tb;
             at_byte = at_byte + wanted_bytes;
             at_bit = at_bit + wanted_bits;
         end
-        $display("4096 profiles and %0d codewords, %0d bits", count, at_bit);
+        $display("8192 profiles and %0d codewords, %0d bits", count, at_bit);
         $display("PASS synwave_dab_coder_tb");
         $finish;
     end
