@@ -11,7 +11,8 @@
 // already high out of reset, after a trip or at the moment of arming does nothing. Losing a cause or `armed` drops the output
 // at once, without waiting for the clock, and disarms; dropping `tx_cmd` mutes at once and stays armed. Nothing comes back
 // by itself. Inputs are synchronised to `clk`; only the way off is asynchronous. A clock that stops while `clock_locked`
-// stays high is not detected here: that needs a second, independent clock or an external hardware inhibit.
+// stays high is not detected here: rtl/synwave_clock_watch.sv does that with a second clock, and it takes an external
+// hardware inhibit for that second clock to stop.
 module synwave_tx_guard (
     input  logic clk,
     input  logic rst_n,
@@ -19,7 +20,8 @@ module synwave_tx_guard (
     input  logic tx_cmd,
     input  logic interlock_closed,
     input  logic clock_locked,
-    output logic tx_enable
+    output logic tx_enable,
+    output logic armed_state   // armed, muted or not: for what may only change while disarmed
 );
     // Low while a cause of trip is present; then also while the arm request is down; then also while the command is down.
     wire cause_n = rst_n & interlock_closed & clock_locked;
@@ -74,4 +76,5 @@ module synwave_tx_guard (
     end
 
     assign tx_enable = permitted & off_n;
+    assign armed_state = is_armed & arm_n;
 endmodule

@@ -7,7 +7,9 @@
 
 // Control register bank behind AXI4-Lite. There is no transmit control here: the RF state always reads disarmed, the
 // mute status bit always reads 1 and no write arms or unmutes. Only the host heartbeat is stored and the sticky fault is
-// cleared by writing 1. Offsets, identity, version and bit positions are parameters: the defaults are invented examples,
+// cleared by writing 1. A write
+// that changes nothing leaves its cause in LAST_REJECT (1 unaligned, 2 outside the map, 3 read only) and is still answered
+// OKAY. `heartbeat_value` is what was stored, for a watch in the safety clock. Offsets, identity, version and bit positions are parameters: the defaults are invented examples,
 // and a unit gives its own at build time from a private file. Write data and strobes are taken at the W handshake, so AW
 // and W may arrive in any order. Each status input has its own two flip-flops: the bits are independent.
 // Not a PCIe endpoint; checked in simulation only.
@@ -23,6 +25,7 @@ module synwave_swctrl_regs #(
     parameter logic [11:0] A_STATUS       = 12'hA20,
     parameter logic [11:0] A_FAULT        = 12'hA24,
     parameter logic [11:0] A_HEARTBEAT    = 12'hB40,
+    parameter logic [11:0] A_REJECT       = 12'hB44,
     parameter int          B_FPGA_READY   = 20,
     parameter int          B_HOST_SEEN    = 21,
     parameter int          B_CLOCK_LOCK   = 22,
@@ -54,7 +57,8 @@ module synwave_swctrl_regs #(
     input  logic        host_seen,
     input  logic        clock_lock,
     input  logic        dac_ready,
-    input  logic        fault_active
+    input  logic        fault_active,
+    output logic [31:0] heartbeat_value
 );
     function automatic [31:0] merge_strb(input [31:0] old_value, input [31:0] new_value, input [3:0] strobe);
         integer i;
@@ -69,7 +73,12 @@ module synwave_swctrl_regs #(
     logic [11:0] awaddr_q;
     logic [31:0] wdata_q;
     logic [3:0]  wstrb_q;
-    logic [31:0] heartbeat_q, fault_sticky_q;
+    logic [31:0] heartbeat_q, fault_sticky_q, reject_q;
+    assign heartbeat_value = heartbeat_q;
+
+    wire read_only = awaddr_q == A_ID || awaddr_q == A_ABI || awaddr_q == A_BUILD || awaddr_q == A_CAPS ||
+                     awaddr_q == A_STATUS || awaddr_q == A_REJECT;
+    wire [31:0] reject_code = awaddr_q[1:0] != 2'd0 ? 32'd1 : read_only ? 32'd3 : 32'd2;
     // {fault_active, dac_ready, clock_lock, host_seen, fpga_ready}
     logic [4:0]  status_meta, status_sync;
 
@@ -103,6 +112,7 @@ module synwave_swctrl_regs #(
             wstrb_q <= 4'd0;
             heartbeat_q <= 32'd0;
             fault_sticky_q <= 32'd0;
+            reject_q <= 32'd0;
             status_meta <= 5'd0;
             status_sync <= 5'd0;
             s_axi_bvalid <= 1'b0;
@@ -124,6 +134,7 @@ module synwave_swctrl_regs #(
             end
             if (write_fire) begin
                 if (awaddr_q == A_HEARTBEAT) heartbeat_q <= merge_strb(heartbeat_q, wdata_q, wstrb_q);
+                else if (awaddr_q != A_FAULT) reject_q <= reject_code;
                 s_axi_bvalid <= 1'b1;
                 aw_seen <= 1'b0;
                 w_seen <= 1'b0;
@@ -138,6 +149,7 @@ module synwave_swctrl_regs #(
                     A_STATUS: s_axi_rdata <= status_word;
                     A_FAULT: s_axi_rdata <= fault_sticky_q;
                     A_HEARTBEAT: s_axi_rdata <= heartbeat_q;
+                    A_REJECT: s_axi_rdata <= reject_q;
                     default: s_axi_rdata <= 32'd0; // every other address, the RF state (disarmed) among them
                 endcase
                 s_axi_rvalid <= 1'b1;

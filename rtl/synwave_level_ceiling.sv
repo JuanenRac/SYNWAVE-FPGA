@@ -11,7 +11,8 @@
 // a bus reset or a new session of the host does not reach this block. Without a ceiling nothing may be armed. It only
 // takes away: `arm_blocked` low gives no permission. It protects against a fault of the program, not against a host that
 // has been taken over, which can set another ceiling while muted. It limits the digital signal, not the power on air.
-// Not wired to the transmit guard in this repository; checked in simulation only, not synthesised or timed.
+// Joined to the transmit guard and the sum of carriers in rtl/synwave_rf_gate.sv; checked in simulation only, not
+// synthesised or timed.
 module synwave_level_ceiling #(
     parameter int CHANNELS = 4
 ) (

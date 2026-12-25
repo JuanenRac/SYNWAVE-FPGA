@@ -111,6 +111,18 @@ module synwave_swctrl_regs_tb;
         expect_register(12'h908, 32'h1234_5678);
         expect_register(12'hA20, 32'h0400_0000);
         expect_register(12'hC10, 32'h0000_0000);
+        expect_register(12'hB44, 32'h0000_0000);
+
+        // A write that changes nothing leaves its cause and is answered OKAY.
+        write_register(12'h900, 32'h0000_0001, 4'hF);
+        expect_register(12'hB44, 32'h0000_0003);
+        write_register(12'hC10, 32'h0000_0001, 4'hF);
+        expect_register(12'hB44, 32'h0000_0002);
+        write_register(12'hB41, 32'h0000_0001, 4'hF);
+        expect_register(12'hB44, 32'h0000_0001);
+        write_register(12'hA24, 32'h0000_0000, 4'hF);
+        write_register(12'hB40, 32'h0000_0000, 4'hF);
+        expect_register(12'hB44, 32'h0000_0001);
 
         // No write arms or unmutes.
         for (offset = 12'h900; offset <= 12'hC20; offset = offset + 4) write_register(offset[11:0], 32'hFFFF_FFFF, 4'hF);

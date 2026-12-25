@@ -26,7 +26,8 @@ module synwave_carrier_sum #(
     output logic                     out_valid,
     output logic signed [15:0]       out_i,
     output logic signed [15:0]       out_q,
-    output logic        [31:0]       clip_count
+    output logic        [31:0]       clip_count,
+    output logic        [17:0]       ramp_level  // the gain of the sum applied now, Q1.17
 );
     localparam logic signed [47:0] UNITY = 48'sd131072, HALF = 48'sd65536;
     localparam logic signed [47:0] TOP = 48'sd32767;
@@ -52,6 +53,8 @@ module synwave_carrier_sum #(
         target = run ? $signed({30'd0, sum_gain}) : 48'sd0;
         if (target > UNITY) target = UNITY;
     end
+
+    assign ramp_level = ramp[17:0];
 
     wire over = scaled_i > TOP || scaled_i < -TOP || scaled_q > TOP || scaled_q < -TOP;
 
