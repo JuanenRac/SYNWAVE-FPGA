@@ -47,6 +47,8 @@ module synwave_top_tb;
     logic rsp_last = 1'b0, rsp_error = 1'b0, dma_fault;
     logic [2:0] dma_cause;
     logic emission_permit = 1'b0, arm_order = 1'b0, tx_cmd = 1'b0;
+    logic engine_enable = 1'b0;      // factory state: the orders are the plain ports
+    logic [31:0] replies_dropped, host_sequence = 32'd0;
     logic interlock_closed = 1'b1, clock_locked = 1'b1, link_up = 1'b1, dac_ready = 1'b1, temp_ok = 1'b1;
     logic external_inhibit = 1'b0, fb_valid = 1'b1, mute_ack = 1'b0, loop_ok = 1'b1, cut_latched = 1'b0;
     logic ceiling_req = 1'b0, load_req = 1'b0;
@@ -67,7 +69,8 @@ module synwave_top_tb;
     synwave_top #(
         .RAMP_UP(16384), .RAMP_DOWN(32768), .HEARTBEAT_LIMIT(2000), .CLOCK_WINDOW(80), .CLOCK_MIN_EDGES(8),
         .CLOCK_MAX_EDGES(12), .MUTE_DEADLINE(100), .BLIND_LIMIT(200), .DMA_TIMEOUT(600), .BLOCK_WORDS(BLOCK),
-        .FM_LIMIT_S(5), .DAB_LIMIT_S(3), .GRACE_S(1), .RECOVER_S(3), .GATE_PERIODS(2000), .SETTLE_CYCLES(20)
+        .FM_LIMIT_S(5), .DAB_LIMIT_S(3), .GRACE_S(1), .RECOVER_S(3), .GATE_PERIODS(2000), .SETTLE_CYCLES(20),
+        .BUS_PER_MS(100), .WATCHDOG_MS(50)
     ) dut (.*);
 
     // ------------------------------------------------------------------------------------------------ the host memory
@@ -109,6 +112,7 @@ module synwave_top_tb;
     end
 
     integer failures = 0;
+    logic [31:0] answer [0:24];        // the last reply read, word by word
     logic [31:0] frame [0:19];
     logic [31:0] got [0:16];
 
@@ -129,6 +133,11 @@ module synwave_top_tb;
         end
         return next;
     endfunction
+
+    task automatic peek(input logic [10:0] address, output logic [31:0] value);
+        @(negedge bus_clk) out_r_addr = address;
+        @(negedge bus_clk) value = out_r_data;
+    endtask
 
     task automatic check(input logic ok, input string what);
         if (ok !== 1'b1) begin
@@ -159,7 +168,8 @@ module synwave_top_tb;
         frame[1] = 32'h0000_0001;
         frame[2] = {flags, kind};
         frame[3] = payload * 4;
-        frame[4] = 32'd1;
+        host_sequence = host_sequence + 32'd1;
+        frame[4] = host_sequence;
         frame[5] = 32'd0;
         frame[6] = boot_id[31:0];
         frame[7] = boot_id[63:32];
@@ -179,6 +189,93 @@ module synwave_top_tb;
         cycles(20);
     endtask
 
+    // Reads the reply the engine left and frees the outbound mailbox: {result, message type}.
+    task automatic reply(input logic [15:0] kind, input logic [15:0] result);
+        logic [31:0] value, first;
+        integer waited;
+        waited = 0;
+        while (out_full !== 1'b1 && waited < 2000) begin
+            @(negedge bus_clk);
+            waited = waited + 1;
+        end
+        check(out_full, "no reply");
+        peek(11'd2, value);
+        peek(11'd10, first);
+        check(value == {FLAG_RESPONSE, kind} && first[15:0] == result, "the reply");
+        if (first[15:0] !== result || value[15:0] !== kind) $display("reply %h result %0d", value, first[15:0]);
+        @(negedge bus_clk) out_r_free = 1'b1;
+        @(negedge bus_clk) out_r_free = 1'b0;
+        cycles(10);
+    endtask
+
+    // An order with its transaction and up to four words of payload, then its reply: type and result.
+    task automatic order(input logic [15:0] kind, input integer txn, input integer payload, input logic [31:0] w0,
+                         input logic [31:0] w1, input logic [31:0] w2, input logic [31:0] w3,
+                         input logic [15:0] replied, input logic [15:0] result);
+        logic [31:0] crc, value;
+        integer words;
+        host_sequence = host_sequence + 32'd1;
+        frame[0] = MAGIC;
+        frame[1] = 32'h0000_0001;
+        frame[2] = {16'd0, kind};
+        frame[3] = payload * 4;
+        frame[4] = host_sequence;
+        frame[5] = txn;
+        frame[6] = boot_id[31:0];
+        frame[7] = boot_id[63:32];
+        frame[8] = generation;
+        crc = 32'hFFFF_FFFF;
+        for (int i = 0; i < 9; i = i + 1) crc = crc_word(crc, frame[i]);
+        frame[9] = ~crc_word(crc, 32'd0);
+        if (payload > 0) frame[10] = w0;
+        if (payload > 1) frame[11] = w1;
+        if (payload > 2) frame[12] = w2;
+        if (payload > 3) frame[13] = w3;
+        words = 10 + payload;
+        crc = 32'hFFFF_FFFF;
+        for (int i = 0; i < words; i = i + 1) crc = crc_word(crc, frame[i]);
+        frame[words] = ~crc;
+        for (int i = 0; i <= words; i = i + 1) mail(11'(i), frame[i]);
+        mail(LENGTH_AT, (words + 1) * 4);
+        mail(DOORBELL_AT, 32'd1);
+        take_reply(replied, result);
+    endtask
+
+    // Reads the whole reply into `answer`, passes it through the frame checker and frees the mailbox.
+    task automatic take_reply(input logic [15:0] kind, input logic [15:0] result);
+        logic [31:0] value;
+        integer waited, bytes;
+        waited = 0;
+        while (out_full !== 1'b1 && waited < 20000) begin
+            @(negedge bus_clk);
+            waited = waited + 1;
+        end
+        check(out_full, "no reply to the order");
+        peek(LENGTH_AT, value);
+        bytes = value;
+        for (int i = 0; i < bytes / 4; i = i + 1) begin
+            peek(11'(i), value);
+            answer[i] = value;
+        end
+        for (int i = 0; i < bytes; i = i + 1) begin
+            @(negedge bus_clk);
+            check_valid = 1'b1;
+            check_data = answer[i / 4][(i % 4) * 8 +: 8];
+            check_last = i == bytes - 1;
+        end
+        @(negedge bus_clk);
+        check_valid = 1'b0;
+        check_last = 1'b0;
+        check(check_done && check_result == RESULT_OK && check_type == kind && check_flags == FLAG_RESPONSE,
+              "the frame checker refuses the reply");
+        if (check_type !== kind || answer[10][15:0] !== result)
+            $display("reply type %h result %0d, wanted %h %0d", check_type, answer[10][15:0], kind, result);
+        check(answer[10][15:0] == result && answer[13] == generation, "reply prefix");
+        @(negedge bus_clk) out_r_free = 1'b1;
+        @(negedge bus_clk) out_r_free = 1'b0;
+        cycles(20);
+    endtask
+
     task automatic hello(input logic [31:0] session);
         send(MSG_HELLO, 16'd0, 6, 32'd0, session, 1'b0);
     endtask
@@ -192,11 +289,6 @@ module synwave_top_tb;
         .done(check_done), .result(check_result), .answerable(answerable), .message_type(check_type),
         .flags(check_flags), .sequence_number(), .transaction_id(), .boot_id(), .generation()
     );
-
-    task automatic peek(input logic [10:0] address, output logic [31:0] value);
-        @(negedge bus_clk) out_r_addr = address;
-        @(negedge bus_clk) value = out_r_data;
-    endtask
 
     task automatic take_event(input integer code, input integer raw);
         logic [31:0] value;
@@ -297,7 +389,7 @@ module synwave_top_tb;
     endtask
 
     initial begin
-        #20_000_000 $fatal(1, "synwave_top_tb timed out");
+        #60_000_000 $fatal(1, "synwave_top_tb timed out");
     end
 
     logic [31:0] gaps_before;
@@ -313,15 +405,18 @@ module synwave_top_tb;
         $display("stage: factory state and frames in");
         dark("after configuration");
         check(inhibit_reason[11] && inhibit_reason[1], "no ceiling and no heartbeat");
-        send(MSG_GET_STATUS, 16'd0, 0, 32'd0, 32'd0, 1'b0);
+        send(MSG_CONFIG_ABORT, 16'd0, 0, 32'd0, 32'd0, 1'b0);
         check(frames_ok == 1 && frames_unhandled == 1, "a message the logic does not handle");
+        reply(MSG_NACK, RESULT_NOT_READY);
         send(MSG_HELLO, 16'd0, 6, 32'd0, 32'd5, 1'b1);
         check(frames_refused == 1 && last_result == RESULT_BAD_CRC, "a broken frame is counted");
         send(MSG_HELLO, 16'd1, 6, 32'd0, 32'd5, 1'b0);
         check(frames_refused == 2 && last_result == RESULT_BAD_SCHEMA, "a frame marked as a response is refused");
+        reply(MSG_NACK, RESULT_BAD_SCHEMA);
         cycles(500);
         check(inhibit_reason[1], "no session, no heartbeat");
         hello(32'h5E55_0001);
+        reply(MSG_HELLO_ACK, RESULT_OK);
         cycles(1000);
         check(!inhibit_reason[1], "HELLO opens the session and the heartbeat counts");
 
@@ -352,6 +447,7 @@ module synwave_top_tb;
         // ---------------------------------------------------------------- DISARM
         $display("stage: DISARM");
         send(MSG_ENGINE_DISARM, 16'd0, 1, 32'd0, 32'd0, 1'b0);
+        reply(MSG_ENGINE_DISARM_ACK, RESULT_OK);
         dark("a DISARM frame cuts");
         check(!armed_state, "and disarms");
         cycles(500);
@@ -418,6 +514,7 @@ module synwave_top_tb;
         recover;
         streaming = 1'b1;
         hello(32'h5E55_0001);
+        reply(MSG_HELLO_ACK, RESULT_OK);
         cycles(1000);
         go;
         on_air("after the bus reset and a new session");
@@ -472,6 +569,111 @@ module synwave_top_tb;
         renew;
         go;
         on_air("renewed by a person");
+
+        // ---------------------------------------------------------------- the orders come as frames
+        $display("stage: the orders come as frames");
+        arm_order = 1'b0;
+        tx_cmd = 1'b0;
+        cycles(100);
+        engine_enable = 1'b1;
+        go;
+        dark("with the engine on the plain orders do nothing");
+        arm_order = 1'b0;
+        tx_cmd = 1'b0;
+        hello(32'hC0DE_0001);
+        take_reply(MSG_HELLO_ACK, RESULT_OK);
+        check(answer[11] == host_sequence, "the reply cites the sequence of the request");
+        check(answer[19] == 32'd4096 && answer[20] == 32'd50 && answer[21] == 32'd0, "HELLO_ACK");
+        cycles(1000);
+        order(MSG_GET_STATUS, 0, 0, 0, 0, 0, 0, MSG_STATUS_REPLY, RESULT_OK);
+        check(answer[15] == 32'd3 && answer[16] == 32'd0 && answer[17] == 32'd0 && answer[19] == 32'd1,
+              "status: disarmed and muted");
+
+        // The ceiling, and what an arm needs.
+        order(MSG_LEVEL_CEILING_SET_REQUEST, 1, 2, 32'h2000_0000, 0, 0, 0, MSG_LEVEL_CEILING_SET_REPLY, RESULT_OK);
+        check(answer[15] == 32'h2000_0000, "ceiling stored");
+        order(MSG_ENGINE_ARM_REQUEST, 2, 2, 32'd60000, 0, 0, 0, MSG_ENGINE_ARM_REPLY, RESULT_OUT_OF_RANGE);
+        check(!armed_state, "a level above the ceiling is not armed");
+        order(MSG_LEVEL_CEILING_SET_REQUEST, 3, 2, 32'd0, 0, 0, 0, MSG_LEVEL_CEILING_SET_REPLY, RESULT_OUT_OF_RANGE);
+        order(MSG_LEVEL_CEILING_SET_REQUEST, 4, 2, HALF, 0, 0, 0, MSG_LEVEL_CEILING_SET_REPLY, RESULT_OK);
+        st_addr = 12'h070;
+        cycles(10);
+        check(st_rdata == HALF, "LEVEL_CEILING reads it");
+        interlock_closed = 1'b0;
+        cycles(20);
+        order(MSG_ENGINE_ARM_REQUEST, 5, 2, 32'd60000, 0, 0, 0, MSG_ENGINE_ARM_REPLY, RESULT_INTERLOCK_ACTIVE);
+        check(answer[16][3], "the cause is told");
+        interlock_closed = 1'b1;
+        cycles(20);
+
+        // Arm, repeat, conflict, activate.
+        order(MSG_ENGINE_ARM_REQUEST, 6, 2, 32'd60000, 0, 0, 0, MSG_ENGINE_ARM_REPLY, RESULT_OK);
+        check(armed_state && !tx_enable && answer[15] == 32'd6, "armed and muted");
+        order(MSG_ENGINE_ARM_REQUEST, 6, 2, 32'd60000, 0, 0, 0, MSG_ENGINE_ARM_REPLY, RESULT_OK);
+        check(armed_state && !tx_enable && answer[15] == 32'd6, "a repetition answers the same");
+        order(MSG_ENGINE_ARM_REQUEST, 6, 2, 32'd100, 0, 0, 0, MSG_NACK, RESULT_TXN_CONFLICT);
+        order(MSG_TX_ACTIVATE_REQUEST, 7, 1, 32'd99, 0, 0, 0, MSG_TX_ACTIVATE_REPLY, RESULT_BAD_STATE);
+        dark("another arm identifier does not activate");
+        order(MSG_TX_ACTIVATE_REQUEST, 8, 1, 32'd6, 0, 0, 0, MSG_TX_ACTIVATE_REPLY, RESULT_OK);
+        cycles(700);
+        on_air("on air by frames");
+        order(MSG_GET_STATUS, 0, 0, 0, 0, 0, 0, MSG_STATUS_REPLY, RESULT_OK);
+        check(answer[15] == 32'd10 && answer[16] == 32'd1 && answer[19] == 32'd0, "status: on air");
+
+        // Level on air: within what was committed, never above.
+        order(MSG_LEVEL_CEILING_SET_REQUEST, 9, 2, HALF, 0, 0, 0, MSG_LEVEL_CEILING_SET_REPLY, RESULT_BAD_STATE);
+        order(MSG_LEVEL_SET_REQUEST, 10, 4, {16'd100, 16'd255}, 32'h4000_0000, generation, 0, MSG_LEVEL_SET_REPLY,
+              RESULT_OK);
+        check(answer[15] == 32'h4000_0000, "the level applied");
+        cycles(700);
+        on_air("still on air at the lower level");
+        order(MSG_LEVEL_SET_REQUEST, 11, 4, {16'd100, 16'd255}, 32'hC000_0000, generation, 0, MSG_LEVEL_SET_REPLY,
+              RESULT_OUT_OF_RANGE);
+        order(MSG_LEVEL_SET_REQUEST, 12, 4, {16'd5, 16'd255}, 32'h4000_0000, generation, 0, MSG_LEVEL_SET_REPLY,
+              RESULT_OUT_OF_RANGE);
+        order(MSG_LEVEL_SET_REQUEST, 13, 4, {16'd100, 16'd2}, 32'h1000_0000, generation, 0, MSG_LEVEL_SET_REPLY,
+              RESULT_OUT_OF_RANGE);
+        order(MSG_LEVEL_SET_REQUEST, 14, 4, {16'd100, 16'd255}, 32'h4000_0000, 32'd9, 0, MSG_LEVEL_SET_REPLY,
+              RESULT_STALE_CONTEXT);
+        order(MSG_LEVEL_SET_REQUEST, 15, 4, {16'd100, 16'd0}, 32'h4000_0000, generation, 0, MSG_LEVEL_SET_REPLY,
+              RESULT_OK);
+        order(MSG_ENGINE_DISARM, 0, 1, 0, 0, 0, 0, MSG_ENGINE_DISARM_ACK, RESULT_OK);
+        dark("DISARM");
+        check(!armed_state, "disarmed by the frame");
+
+        // An arm that is not activated in time is given up.
+        order(MSG_ENGINE_ARM_REQUEST, 16, 2, 32'd5, 0, 0, 0, MSG_ENGINE_ARM_REPLY, RESULT_OK);
+        cycles(2000);
+        check(!armed_state, "the arm ran out");
+        order(MSG_TX_ACTIVATE_REQUEST, 17, 1, 32'd16, 0, 0, 0, MSG_TX_ACTIVATE_REPLY, RESULT_BAD_STATE);
+
+        // A jump of the sequence: read the state before arming.
+        host_sequence = host_sequence + 32'd5;
+        order(MSG_ENGINE_ARM_REQUEST, 18, 2, 32'd60000, 0, 0, 0, MSG_NACK, RESULT_BAD_STATE);
+        check(answer[10][31:16] == 16'd1, "told as a gap");
+        order(MSG_GET_STATUS, 0, 0, 0, 0, 0, 0, MSG_STATUS_REPLY, RESULT_OK);
+        order(MSG_ENGINE_ARM_REQUEST, 19, 2, 32'd60000, 0, 0, 0, MSG_ENGINE_ARM_REPLY, RESULT_OK);
+
+        // A fault while armed, and its clearing by a frame.
+        interlock_closed = 1'b0;
+        cycles(50);
+        interlock_closed = 1'b1;
+        take_event(3, 0);
+        check(!armed_state && fault_latched[3], "the fault disarms and latches");
+        order(MSG_ENGINE_ARM_REQUEST, 20, 2, 32'd60000, 0, 0, 0, MSG_ENGINE_ARM_REPLY, RESULT_FAULT_LATCHED);
+        order(MSG_FAULT_CLEAR_REQUEST, 21, 2, 32'd0, fault_events, 0, 0, MSG_FAULT_CLEAR_REPLY, RESULT_STALE_CONTEXT);
+        check(fault_latched[3], "nobody clears what has not been seen");
+        order(MSG_FAULT_CLEAR_REQUEST, 22, 2, {19'd0, fault_latched}, fault_events, 0, 0, MSG_FAULT_CLEAR_REPLY,
+              RESULT_OK);
+        check(fault_latched == 0 && answer[15] == 32'd0 && answer[16] == 32'd3, "cleared, disarmed");
+        order(MSG_FAULT_CLEAR_REQUEST, 23, 2, 32'd8, fault_events, 0, 0, MSG_FAULT_CLEAR_REPLY, RESULT_BAD_STATE);
+        dark("clearing does not arm");
+
+        // The engine switched off again: no order by frame.
+        engine_enable = 1'b0;
+        cycles(20);
+        order(MSG_ENGINE_ARM_REQUEST, 24, 2, 32'd60000, 0, 0, 0, MSG_NACK, RESULT_NOT_READY);
+        check(!armed_state && replies_dropped == 0, "off means off");
 
         if (failures == 0) $display("PASS synwave_top_tb");
         else $fatal(1, "synwave_top_tb: %0d failures", failures);

@@ -6,7 +6,12 @@ All notable changes to this project are documented here.
 
 ### Added
 
-- Joined design in simulation (`rtl/synwave_top.sv`): control register bank, read-only registers, frame mailboxes, DMA reader with two blocks of samples, holdover back-up and emission gate. A `HELLO` frame opens the session and an `ENGINE_DISARM` frame disarms; no frame arms.
+- Message engine of the host link (`rtl/synwave_msg_engine.sv`): `HELLO_ACK`, `STATUS_REPLY` and `NACK` replies, with the rules of session, boot, sequence and repeated transaction. A reply that is not read is dropped when the next frame comes.
+- Arm, activate and disarm by frames through the transmit guard, with the causes of a refusal and the validity of an arm. Behind `engine_enable`, off from the factory.
+- Level ceiling and level on air by frames: a level is never above what the committed configuration loaded nor above the ceiling.
+- Clearing a latched fault by a frame that cites every latched fault and the last event; it never arms.
+- `LEVEL_CEILING` (0x70) as a read-only register.
+- Joined design in simulation (`rtl/synwave_top.sv`): control register bank, read-only registers, frame mailboxes, DMA reader with two blocks of samples, holdover back-up and emission gate. A `HELLO` frame opens the session and an `ENGINE_DISARM` frame disarms.
 - `FAULT_EVENT` frames for every latched fault, with a blind detector told apart from a signal heard while muted.
 - `INHIBIT_REASON` as a read-only register; `REF_STATUS` also gives the gate time and the age of the measurement.
 - Rescue image in simulation (`rtl/synwave_rescue_top.sv`) with the loader of a work image: length, CRC-32C, abort and time limit; the RF outputs stay inhibited.
