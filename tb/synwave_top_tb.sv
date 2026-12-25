@@ -211,7 +211,11 @@ module synwave_top_tb;
         peek(LENGTH_AT, value);
         check(value == 32'd68, "event length");
         $display("event %0d: length %0d", code, value);
-        for (int i = 0; i < 17; i = i + 1) peek(11'(i), got[i]);
+        // Through a variable: the simulator does not take an array word as the output of a task.
+        for (int i = 0; i < 17; i = i + 1) begin
+            peek(11'(i), value);
+            got[i] = value;
+        end
         for (int i = 0; i < 68; i = i + 1) begin
             @(negedge bus_clk);
             check_valid = 1'b1;
