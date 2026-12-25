@@ -61,7 +61,6 @@ module synwave_fault_events
             if (bits[i]) lowest = i[4:0];
     endfunction
 
-    // Outside the block below: the simulator does not take a call of this function from inside it.
     wire [31:0] head_sum = ~crc_word(head_crc, 32'd0);  // CRC of the header with its own field at zero
 
     logic [31:0] word;
