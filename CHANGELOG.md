@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Documentation
+
+- README (eight languages): the emission gate in simulation, not connected to the outputs yet; test count.
+
 ### Added
 
 - Emission gate in simulation (`rtl/synwave_rf_gate.sv`): the level ceiling, the transmit guard, the fault latch and the sum of carriers are joined. Without permission to emit, or above the ceiling, the samples are zero; a level above the ceiling is refused whole, also while the ramp would take it over; factory values let nothing out.
