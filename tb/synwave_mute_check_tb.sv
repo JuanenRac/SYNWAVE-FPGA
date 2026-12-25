@@ -28,8 +28,10 @@ module synwave_mute_check_tb;
         .permit_fb(permit_fb),
         .fb_valid(fb_valid),
         .fault_ack(fault_ack),
+        .emitting(1'b0),
         .confirmed(confirmed),
-        .mismatch(mismatch)
+        .mismatch(mismatch),
+        .blind()
     );
 
     always #5 clk = ~clk;

@@ -4,6 +4,19 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- Emission gate in simulation (`rtl/synwave_rf_gate.sv`): the level ceiling, the transmit guard, the fault latch and the sum of carriers are joined. Without permission to emit, or above the ceiling, the samples are zero; a level above the ceiling is refused whole, also while the ramp would take it over; factory values let nothing out.
+- Watch of the host heartbeat (`rtl/synwave_heartbeat_watch.sv`): only a value later than the one before renews it.
+- Watch of the clock of the samples against an independent clock (`rtl/synwave_clock_watch.sv`): a stopped, slow or fast clock drops the output although its lock signal stays high.
+- A detector that reads silent while the signal is being emitted is latched as blind (`rtl/synwave_mute_check.sv`).
+- `LAST_REJECT` in the control register bank: why the last refused write changed nothing.
+- Testbenches for the gate (start up, factory values, edges of the ceiling, loss of heartbeat, clock and link, resets) and for the two watches.
+
+### Changed
+
+- The simulation workflows start on a push to `main` only, so a pull request is checked once.
+
 ## [0.0.3] - Unequal error protection, ETI input and frame checker in simulation
 
 - README (eight languages) and architecture page: what the repository does today and the current number of automated tests.
