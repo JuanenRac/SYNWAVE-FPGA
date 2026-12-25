@@ -4,6 +4,18 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- Joined design in simulation (`rtl/synwave_top.sv`): control register bank, read-only registers, frame mailboxes, DMA reader with two blocks of samples, holdover back-up and emission gate. A `HELLO` frame opens the session and an `ENGINE_DISARM` frame disarms; no frame arms.
+- `FAULT_EVENT` frames for every latched fault, with a blind detector told apart from a signal heard while muted.
+- `INHIBIT_REASON` as a read-only register; `REF_STATUS` also gives the gate time and the age of the measurement.
+- Rescue image in simulation (`rtl/synwave_rescue_top.sv`) with the loader of a work image: length, CRC-32C, abort and time limit; the RF outputs stay inhibited.
+
+### Changed
+
+- Holdover guard: a unit that never had a reference may be armed (`never_referenced` for the alarm), and a renewal is accepted for any profile, before or after the time is used up. The hard rule for DAB and single frequency networks is a `strict` input, off by default, and the back-up can be switched off.
+- A silent detector is judged on air only while samples are flowing.
+
 ## [0.0.4] - Emission gate, heartbeat and clock watch in simulation
 
 ### Documentation
@@ -12,10 +24,6 @@ All notable changes to this project are documented here.
 
 ### Added
 
-- Joined design in simulation (`rtl/synwave_top.sv`): control register bank, read-only registers, frame mailboxes, DMA reader with two blocks of samples, holdover back-up and emission gate. A `HELLO` frame opens the session and an `ENGINE_DISARM` frame disarms; no frame arms.
-- `FAULT_EVENT` frames for every latched fault, with a blind detector told apart from a signal heard while muted.
-- `INHIBIT_REASON` as a read-only register; `REF_STATUS` also gives the gate time and the age of the measurement.
-- Rescue image in simulation (`rtl/synwave_rescue_top.sv`) with the loader of a work image: length, CRC-32C, abort and time limit; the RF outputs stay inhibited.
 - Emission gate in simulation (`rtl/synwave_rf_gate.sv`): the level ceiling, the transmit guard, the fault latch and the sum of carriers are joined. Without permission to emit, or above the ceiling, the samples are zero; a level above the ceiling is refused whole, also while the ramp would take it over; factory values let nothing out.
 - Watch of the host heartbeat (`rtl/synwave_heartbeat_watch.sv`): only a value later than the one before renews it.
 - Watch of the clock of the samples against an independent clock (`rtl/synwave_clock_watch.sv`): a stopped, slow or fast clock drops the output although its lock signal stays high.
@@ -25,8 +33,6 @@ All notable changes to this project are documented here.
 
 ### Changed
 
-- Holdover guard: a unit that never had a reference may be armed (`never_referenced` for the alarm), and a renewal is accepted for any profile, before or after the time is used up. The hard rule for DAB and single frequency networks is a `strict` input, off by default, and the back-up can be switched off.
-- A silent detector is judged on air only while samples are flowing.
 - The simulation workflows start on a push to `main` only, so a pull request is checked once.
 
 ## [0.0.3] - Unequal error protection, ETI input and frame checker in simulation
