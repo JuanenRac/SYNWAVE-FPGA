@@ -4,6 +4,18 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- Joined design in simulation (`rtl/synwave_top.sv`): control register bank, read-only registers, frame mailboxes, DMA reader with two blocks of samples, holdover back-up and emission gate. A `HELLO` frame opens the session and an `ENGINE_DISARM` frame disarms; no frame arms.
+- `FAULT_EVENT` frames for every latched fault, with a blind detector told apart from a signal heard while muted.
+- `INHIBIT_REASON` as a read-only register; `REF_STATUS` also gives the gate time and the age of the measurement.
+- Rescue image in simulation (`rtl/synwave_rescue_top.sv`) with the loader of a work image: length, CRC-32C, abort and time limit; the RF outputs stay inhibited.
+
+### Changed
+
+- Holdover guard: a unit that never had a reference may be armed (`never_referenced` for the alarm), and a renewal is accepted for any profile, before or after the time is used up. The hard rule for DAB and single frequency networks is a `strict` input, off by default, and the back-up can be switched off.
+- A silent detector is judged on air only while samples are flowing.
+
 ## [0.0.4] - Emission gate, heartbeat and clock watch in simulation
 
 ### Documentation

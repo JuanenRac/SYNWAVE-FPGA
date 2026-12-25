@@ -25,13 +25,29 @@ module synwave_status_regs_tb;
     logic [31:0] rdata;
     logic        hit;
     logic [31:0] value;
+    logic [31:0] inhibit_reason = 32'd0;
+    logic        ref_valid;
+    logic [31:0] aged_rdata;
+    logic [15:0] age_first;
 
     synwave_status_regs #(
         .GATE_PERIODS(GATE), .LIMIT_PPM(200), .PPS_CYCLES(PPS_CYCLES), .STALE_CYCLES(100), .SETTLE_CYCLES(SETTLE)
     ) dut (
         .clk(clk), .rst_n(rst_n), .meas_clk(meas_clk), .meas_rst_n(meas_rst_n), .ref10m_in(ref10m), .pps_in(pps),
         .mute_requested(mute_requested), .mute_fb(mute_fb), .detector_ready(detector_ready), .loop_ok(loop_ok),
-        .cut_latched(cut_latched), .rf_permit_fb(rf_permit_fb), .addr(addr), .rdata(rdata), .hit(hit)
+        .cut_latched(cut_latched), .rf_permit_fb(rf_permit_fb), .inhibit_reason(inhibit_reason), .addr(addr), .rdata(rdata), .hit(hit),
+        .ref_valid(ref_valid)
+    );
+
+    // The same inputs with a gate of 10 s and a "second" of one cycle, to see the age count and stop at its top.
+    synwave_status_regs #(
+        .GATE_PERIODS(GATE), .LIMIT_PPM(200), .PPS_CYCLES(PPS_CYCLES), .STALE_CYCLES(100), .SETTLE_CYCLES(SETTLE),
+        .GATE_SECONDS(10), .AGE_CYCLES(1)
+    ) aged (
+        .clk(clk), .rst_n(rst_n), .meas_clk(meas_clk), .meas_rst_n(meas_rst_n), .ref10m_in(ref10m), .pps_in(pps),
+        .mute_requested(mute_requested), .mute_fb(mute_fb), .detector_ready(detector_ready), .loop_ok(loop_ok),
+        .cut_latched(cut_latched), .rf_permit_fb(rf_permit_fb), .inhibit_reason(32'd0), .addr(addr),
+        .rdata(aged_rdata), .hit(), .ref_valid()
     );
 
     always #2.5 clk = ~clk;
@@ -99,6 +115,20 @@ module synwave_status_regs_tb;
         expect_reg(12'h06C, 32'd0, "no error before a measurement");
         two_gates;
         expect_error("near nominal");
+
+        // While valid, REF_STATUS carries the length of the gate and the age of the measurement, which stops at its top.
+        @(posedge aged.meter.updated);
+        #100_000 read(12'h068);
+        if (aged_rdata[15:0] !== 16'h0A03) $fatal(1, "gate time of REF_STATUS: %h", aged_rdata);
+        age_first = aged_rdata[31:16];
+        if (age_first < 16'd9000 || age_first > 16'd11000) $fatal(1, "age of the measurement: %0d", age_first);
+        #1_000_000 read(12'h068);
+        if (aged_rdata[31:16] !== 16'hFFFF) $fatal(1, "the age does not stop at its top: %h", aged_rdata);
+
+        // INHIBIT_REASON is read through.
+        inhibit_reason = 32'h0000_0A41;
+        repeat (4) @(negedge clk);
+        expect_reg(12'h058, 32'h0000_0A41, "inhibit reason");
 
         ref_period = 99.990;
         two_gates;
