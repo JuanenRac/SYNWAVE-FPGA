@@ -127,6 +127,7 @@ module synwave_status_regs_tb;
 
         // INHIBIT_REASON is read through.
         inhibit_reason = 32'h0000_0A41;
+        repeat (4) @(negedge clk);
         expect_reg(12'h058, 32'h0000_0A41, "inhibit reason");
 
         ref_period = 99.990;

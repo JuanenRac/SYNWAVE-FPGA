@@ -300,7 +300,7 @@ module synwave_top_tb;
         #20_000_000 $fatal(1, "synwave_top_tb timed out");
     end
 
-    logic [31:0] before;
+    logic [31:0] gaps_before;
 
     initial begin
         cycles(10);
@@ -343,9 +343,9 @@ module synwave_top_tb;
         go;
         on_air("a unit that never had a reference emits");
         check(never_referenced && ref_alarm && !inhibit_reason[8], "and says so");
-        before = sample_gaps;
+        gaps_before = sample_gaps;
         cycles(2000);
-        check(sample_gaps == before, "the stream of blocks has no gap");
+        check(sample_gaps == gaps_before, "the stream of blocks has no gap");
 
         // ---------------------------------------------------------------- DISARM
         send(MSG_ENGINE_DISARM, 16'd0, 1, 32'd0, 32'd0, 1'b0);
