@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   safety-link-sim:
-    name: Fault latch, emission gate, mailboxes, DMA reader and frame checker
+    name: Fault latch, emission gate, joined design, rescue image and frame checker
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -58,5 +58,13 @@ jobs:
         run: |
           iverilog -g2012 -Wall -o rf_gate_tb.vvp rtl/synwave_rf_gate.sv rtl/synwave_tx_guard.sv rtl/synwave_level_ceiling.sv rtl/synwave_carrier_sum.sv rtl/synwave_safety_latch.sv rtl/synwave_mute_check.sv rtl/synwave_heartbeat_watch.sv rtl/synwave_clock_watch.sv tb/synwave_rf_gate_tb.sv
           vvp -N rf_gate_tb.vvp
+      - name: Joined design - frames, DMA, fault events and holdover
+        run: |
+          iverilog -g2012 -Wall -s synwave_top_tb -o top_tb.vvp rtl/synwave_frame_pkg.sv rtl/synwave_top.sv rtl/synwave_mailbox.sv rtl/synwave_host_rx.sv rtl/synwave_frame_check.sv rtl/synwave_swctrl_regs.sv rtl/synwave_status_regs.sv rtl/synwave_ref_meter.sv rtl/synwave_fault_view.sv rtl/synwave_fault_events.sv rtl/synwave_holdover_guard.sv rtl/synwave_dma_reader.sv rtl/synwave_dma_playout.sv rtl/synwave_rf_gate.sv rtl/synwave_tx_guard.sv rtl/synwave_level_ceiling.sv rtl/synwave_carrier_sum.sv rtl/synwave_safety_latch.sv rtl/synwave_mute_check.sv rtl/synwave_heartbeat_watch.sv rtl/synwave_clock_watch.sv tb/synwave_top_tb.sv
+          vvp -N top_tb.vvp
+      - name: Rescue image and loader of a work image
+        run: |
+          iverilog -g2012 -Wall -o rescue_tb.vvp rtl/synwave_rescue_top.sv rtl/synwave_bitstream_loader.sv rtl/synwave_swctrl_regs.sv tb/synwave_rescue_tb.sv
+          vvp -N rescue_tb.vvp
       - name: Frame checker against the shared cases
         run: python3 tb/run_frame_sim.py

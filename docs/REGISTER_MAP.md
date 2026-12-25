@@ -6,6 +6,7 @@ RTL: `rtl/synwave_status_regs.sv` (read port) and `rtl/synwave_ref_meter.sv`. Te
 
 | Offset | Name | Access | Reset |
 |---:|---|---|---|
+| 0x58 | INHIBIT_REASON | RO | 0 |
 | 0x5C | MUTE_FEEDBACK | RO | 0 |
 | 0x68 | REF_STATUS | RO | 0 |
 | 0x6C | REF_ERROR | RO | 0 |
@@ -31,7 +32,9 @@ The register only reports. It does not compare the three readings, latch a misma
 | 0 | External 10 MHz present |
 | 1 | Measurement valid |
 | 2 | External 1PPS present |
-| 31:3 | Read 0 |
+| 7:3 | Read 0 |
+| 15:8 | Length of the measurement gate in seconds (10 or 100 in a unit). 0 while bit 1 is 0 |
+| 31:16 | Age of the measurement in seconds, up to 65535. 0 while bit 1 is 0 |
 
 ## 0x6C REF_ERROR
 
@@ -76,7 +79,7 @@ The map of a unit is not in this repository: offsets, identity, version and bit 
 
 ## Emission gate
 
-`rtl/synwave_rf_gate.sv` joins the sum of carriers, the level ceiling, the transmit guard, the fault latch and the watches. Without permission to emit, or above the ceiling, the samples are zero and `tx_enable` is low. It has no register or message of its own yet, and it is not joined to the control register bank, the frame mailboxes or the DMA reader. Testbenches: `tb/synwave_rf_gate_tb.sv` (two gates side by side, one with factory values) and `tb/synwave_watch_tb.sv`. Simulation only: not synthesised or timed, and nothing has run on hardware.
+`rtl/synwave_rf_gate.sv` joins the sum of carriers, the level ceiling, the transmit guard, the fault latch and the watches. Without permission to emit, or above the ceiling, the samples are zero and `tx_enable` is low. `rtl/synwave_top.sv` joins it to the control register bank, the frame mailboxes and the DMA reader (see "Joined design"). Testbenches: `tb/synwave_rf_gate_tb.sv` (two gates side by side, one with factory values) and `tb/synwave_watch_tb.sv`. Simulation only: not synthesised or timed, and nothing has run on hardware.
 
 | Rule | What the gate does |
 |---|---|
@@ -87,11 +90,11 @@ The map of a unit is not in this repository: offsets, identity, version and bit 
 | Clock of the samples | Counted against an independent clock in windows; a stop with the lock signal still high is seen within two windows |
 | Mute read back | Signal heard while muted, or a detector silent while emitting, latches |
 
-A loss while arming is asked for is also latched, in the fault latch. Cause bits (proposed): 1 heartbeat, 2 clock, 3 interlock, 4 converter, 5 link, 6 mute read back, 10 temperature, 11 new session while armed.
+Silence is judged on air only while samples are flowing (`feeding`), so a gap in the data is not taken for a blind detector. A loss while arming is asked for is also latched, in the fault latch. Cause bits (proposed): 1 heartbeat, 2 clock, 3 interlock, 4 converter, 5 link, 6 mute read back, 10 temperature, 11 new session while armed.
 
 `inhibit_reason` (proposed register `INHIBIT_REASON`): 0 not armed, 1 heartbeat, 2 clock, 3 interlock, 4 converter, 5 link, 6 latched fault, 7 no emission permit or external inhibit, 8 reference missing, 9 too hot, 10 mute read back does not agree, 11 no ceiling.
 
-The design that instantiates the gate gives each input already filtered; `ref_missing` is meant to come from the holdover guard. If the independent clock itself stops, nothing inside the FPGA can see it: `clock_beat` is there for a circuit outside. The gate limits the digital signal, not the power on air.
+The design that instantiates the gate gives each input already filtered; `ref_missing` comes from the holdover guard. If the independent clock itself stops, nothing inside the FPGA can see it: `clock_beat` is there for a circuit outside. The gate limits the digital signal, not the power on air.
 
 ## LAST_REJECT
 
@@ -99,4 +102,30 @@ The control register bank keeps why the last write that changed nothing was refu
 
 ## Holdover guard
 
-`rtl/synwave_holdover_guard.sv`: a back-up of the software limit with its own count, fed by a one-second tick and the validity of the external reference. It has no register yet; the software passes the stored count in with `load`. Its times are parameters given at build time; left at zero it blocks arming and cuts. It only takes away: it never gives permission.
+`rtl/synwave_holdover_guard.sv`: a back-up of the software limit with its own count, fed by a one-second tick and the validity of the external reference. The software passes the stored count in with `load`. Its times are parameters given at build time. It only takes away: it never gives permission.
+
+| Case | Not strict (default) | Strict |
+|---|---|---|
+| Never referenced (`never_referenced`) | Arms and emits; the software raises the alarm | A DAB or single frequency profile is not armed |
+| Reference lost, time left | Arms and emits | A DAB or single frequency profile is not armed; what is on air stays |
+| Time used up | No new arm; cut after the grace time | The same |
+| Renewal by a person (`renew`) | Any profile, before or after the time is used up | Only a profile that needs no reference |
+
+`guard_off` switches the back-up off. With the times left at zero it blocks and cuts only once there is a count (in strict mode, from the start).
+
+## Joined design
+
+`rtl/synwave_top.sv`, in simulation only. Three clocks: registers, frames and DMA; samples; watches and faults.
+
+| Path | What it does |
+|---|---|
+| Inbound mailbox, `synwave_host_rx` | Checks each frame. `HELLO` with a new session identifier opens the session; `ENGINE_DISARM` drops the arm order until the order is seen down. Refused and not handled frames are counted |
+| Outbound mailbox, `synwave_fault_events` | One `FAULT_EVENT` frame for each latched fault: code = cause number, severity CRITICAL, latched and safety, event number, raw code (cause 6: 1 heard while muted, 2 blind detector), monotonic time in microseconds. Sent again after a bus reset while still latched |
+| DMA reader, `synwave_dma_playout` | Two blocks of samples (Q upper half, I lower half) into carrier 0. A faulted block is never played; with nothing to play the samples are zero |
+| Registers | Heartbeat from the control register bank to the watch; `FAULT_STICKY` summary; 0x58, 0x5C, 0x68 and 0x6C on their own read port |
+
+Not in the logic: the other messages (arm, activate, ceiling, level, fault clear, status and every reply); those orders are plain ports of the design. No PCIe endpoint and no pins.
+
+## Rescue image
+
+`rtl/synwave_rescue_top.sv`: the control register bank, the loader of a work image and the RF outputs held inhibited. `rtl/synwave_bitstream_loader.sv` (proposed block at 0x1740): 0x00 `LOAD_CTRL` (bit 0 start, bit 1 abort), 0x04 `LOAD_STATUS` (bits 7:0: 0 free, 1 receiving, 2 checking, 3 done, 4 error; bits 15:8 cause), 0x08 `LOAD_LENGTH`, 0x0C `LOAD_CRC32C`, 0x10 `LOAD_COUNT`, 0x14 `LOAD_FIFO_FREE`, 0x18 `LOAD_DATA`. Causes: 1 bad length, 2 CRC mismatch, 3 aborted, 4 time limit, 5 word lost, 6 RF not inhibited. The host checks signature, version and compatibility before the first byte. The configuration port is a stand-in, and going back to the rescue image from a hung one is a power cycle ordered outside the FPGA. Testbench: `tb/synwave_rescue_tb.sv`.

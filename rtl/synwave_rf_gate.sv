@@ -46,7 +46,8 @@ module synwave_rf_gate #(
     input  logic                     dac_ready,
     input  logic                     temp_ok,
     input  logic                     external_inhibit,
-    input  logic                     ref_missing,      // the profile needs a reference and there is none
+    input  logic                     ref_missing,      // the holdover back-up takes the permission away
+    input  logic                     feeding,          // samples are flowing: only then silence is judged on air
     // Heartbeat of the host, in `safe_clk`.
     input  logic                     session_start,
     input  logic [31:0]              heartbeat,
@@ -87,6 +88,7 @@ module synwave_rf_gate #(
     // State.
     output logic                     tx_enable,
     output logic                     armed_state,
+    output logic                     mute_blind,       // in `safe_clk`: the latched mute fault is a blind detector
     output logic [31:0]              inhibit_reason,
     output logic                     clock_beat
 );
@@ -236,7 +238,8 @@ module synwave_rf_gate #(
         else run_sync <= {run_sync[0], 1'b1};
     end
 
-    assign emitting = sum_on && any_level && sum_top != 18'd0 && ramp_level == sum_top;
+    assign emitting = feeding && sum_on && any_level && sum_top != 18'd0 && ramp_level == sum_top;
+    assign mute_blind = blind;
 
     logic [31:0] clip_count;
     synwave_carrier_sum #(.N(CHANNELS), .RAMP_UP(RAMP_UP), .RAMP_DOWN(RAMP_DOWN)) carriers (

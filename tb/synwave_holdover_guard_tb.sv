@@ -15,6 +15,11 @@ module synwave_holdover_guard_tb;
     logic        load = 1'b0;
     logic [31:0] load_spent_s = 32'd0;
     logic        renew = 1'b0;
+    logic        strict = 1'b1;
+    logic        guard_off = 1'b0;
+    logic        never_referenced;
+    logic        unset_blocked;
+    logic        unset_cut;
     logic        arm_blocked;
     logic        cut;
     logic [31:0] spent_s;
@@ -32,6 +37,9 @@ module synwave_holdover_guard_tb;
         .load(1'b0),
         .load_spent_s(32'd0),
         .renew(1'b0),
+        .strict(1'b1),
+        .guard_off(1'b0),
+        .never_referenced(),
         .arm_blocked(bare_blocked),
         .cut(bare_cut),
         .spent_s()
@@ -47,9 +55,31 @@ module synwave_holdover_guard_tb;
         .load(load),
         .load_spent_s(load_spent_s),
         .renew(renew),
+        .strict(strict),
+        .guard_off(guard_off),
+        .never_referenced(never_referenced),
         .arm_blocked(arm_blocked),
         .cut(cut),
         .spent_s(spent_s)
+    );
+
+    // A unit whose times are not known and that was never referenced, in the default (not strict) mode.
+    synwave_holdover_guard unset (
+        .clk(clk),
+        .rst_n(rst_n),
+        .tick_1s(tick_1s),
+        .reference_valid(1'b0),
+        .profile_dab(1'b1),
+        .profile_sfn(1'b1),
+        .load(1'b0),
+        .load_spent_s(32'd0),
+        .renew(1'b0),
+        .strict(1'b0),
+        .guard_off(1'b0),
+        .never_referenced(),
+        .arm_blocked(unset_blocked),
+        .cut(unset_cut),
+        .spent_s()
     );
 
     always #5 clk = ~clk;
@@ -86,6 +116,14 @@ module synwave_holdover_guard_tb;
         profile_sfn = 1'b1;
         #1 check(arm_blocked, "nor a single-frequency network");
         profile_sfn = 1'b0;
+        check(never_referenced && !unset_blocked && !unset_cut, "never referenced, not strict: nothing is blocked");
+        strict = 1'b0;
+        profile_dab = 1'b1;
+        profile_sfn = 1'b1;
+        #1 check(!arm_blocked && !cut, "DAB never referenced arms when not strict");
+        profile_dab = 1'b0;
+        profile_sfn = 1'b0;
+        strict = 1'b1;
 
         reference_valid = 1'b1;
         profile_dab = 1'b1;
@@ -97,7 +135,11 @@ module synwave_holdover_guard_tb;
         seconds(1);
         check(cut, "cut after limit and grace");
         pulse_renew();
-        check(spent_s == 32'd13 && cut, "no renewal for DAB");
+        check(spent_s == 32'd13 && cut, "no renewal for DAB when strict");
+        guard_off = 1'b1;
+        #1 check(!cut && !arm_blocked, "the back-up can be switched off");
+        guard_off = 1'b0;
+        #1 check(cut, "and on again");
 
         // A short return does not clear the count; a held one does.
         reference_valid = 1'b1;
@@ -126,6 +168,24 @@ module synwave_holdover_guard_tb;
         renew = 1'b1;
         seconds(29);
         check(cut, "a held renew renews nothing");
+
+        // Not strict: DAB runs on its own clock until its time is used up, and may be renewed before that or after it.
+        renew = 1'b0;
+        strict = 1'b0;
+        profile_dab = 1'b1;
+        reference_valid = 1'b1;
+        seconds(14);
+        reference_valid = 1'b0;
+        seconds(5);
+        check(spent_s == 32'd5 && !cut && !arm_blocked, "DAB lost reference, time left");
+        pulse_renew();
+        check(spent_s == 32'd0, "renewed before it is used up");
+        seconds(11);
+        check(arm_blocked && !cut, "used up, inside the grace");
+        seconds(2);
+        check(cut, "cut after the grace");
+        pulse_renew();
+        check(spent_s == 32'd0 && !cut && !arm_blocked, "renewed after it is used up");
 
         if (failures == 0) $display("PASS synwave_holdover_guard_tb");
         else $fatal(1, "%0d failures", failures);

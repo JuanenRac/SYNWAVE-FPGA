@@ -31,7 +31,8 @@ module synwave_ref_meter #(
     output logic               present,
     output logic               valid,
     output logic               pps_present,
-    output logic signed [31:0] error
+    output logic signed [31:0] error,
+    output logic               updated         // one `clk`: a gate has just given its result
 );
     localparam [63:0] GATE_64 = GATE_PERIODS;
     localparam [63:0] CLK_64 = CLK_HZ;
@@ -94,6 +95,7 @@ module synwave_ref_meter #(
             cycles <= 64'd0;
             gate_done <= 1'b0;
             scale_done <= 1'b0;
+            updated <= 1'b0;
             in_range <= 1'b0;
             diff <= 64'sd0;
             scaled <= 64'sd0;
@@ -119,6 +121,7 @@ module synwave_ref_meter #(
             end
 
             scale_done <= gate_done;
+            updated <= scale_done;
             if (gate_done) begin
                 in_range <= diff <= $signed(LIMIT) && diff >= -$signed(LIMIT);
                 scaled <= diff * $signed(SCALE) + 64'sd32768;

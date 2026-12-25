@@ -28,7 +28,8 @@ module synwave_rf_gate_tb;
     logic [127:0] load_gain = '0;
     logic [3:0] load_active = 4'd0;
     logic clear_req = 1'b0;
-    logic fb_valid = 1'b1, in_valid = 1'b1;
+    logic fb_valid = 1'b1, in_valid = 1'b1, feeding = 1'b1;
+    logic mute_blind;
     logic [12:0] clear_bits = 13'd0;
     logic [31:0] clear_event = 32'd0;
     logic [63:0] in_i = {4{16'(SAMPLE)}}, in_q = {4{16'(-SAMPLE)}};
@@ -57,14 +58,14 @@ module synwave_rf_gate_tb;
         .clk(clk), .safe_clk(safe_clk), .cfg_rst_n(cfg_rst_n), .rst_n(rst_n), .emission_permit(emission_permit),
         .armed(armed), .tx_cmd(tx_cmd), .interlock_closed(interlock_closed), .clock_locked(clock_locked),
         .link_up(link_up), .dac_ready(dac_ready), .temp_ok(temp_ok), .external_inhibit(external_inhibit),
-        .ref_missing(ref_missing), .session_start(session_start), .heartbeat(heartbeat), .mute_fb(1'b1),
+        .ref_missing(ref_missing), .feeding(1'b1), .session_start(session_start), .heartbeat(heartbeat), .mute_fb(1'b1),
         .permit_fb(f_tx_enable), .fb_valid(1'b1), .mute_ack(mute_ack), .ceiling_req(ceiling_req),
         .ceiling_value(ceiling_value), .ceiling_done(), .ceiling_result(), .ceiling(), .load_req(load_req),
         .load_sum_gain(load_sum_gain), .load_gain(load_gain), .load_active(load_active), .load_done(),
         .load_result(), .over_ceiling(), .in_valid(1'b1), .in_i(in_i), .in_q(in_q), .out_valid(f_out_valid),
         .out_i(f_out_i), .out_q(f_out_q), .clear_req(clear_req), .clear_bits(clear_bits), .clear_event(clear_event),
         .clear_done(), .clear_result(), .fault_latched(), .fault_events(), .first_cause(), .tx_enable(f_tx_enable),
-        .armed_state(), .inhibit_reason(f_inhibit_reason), .clock_beat()
+        .armed_state(), .mute_blind(), .inhibit_reason(f_inhibit_reason), .clock_beat()
     );
 
     always begin
@@ -359,6 +360,14 @@ module synwave_rf_gate_tb;
         recover;
 
         // ---------------------------------------------------------------- the read back of the mute
+        feeding = 1'b0;
+        stuck_silent = 1'b1;
+        go;
+        cycles(100);
+        check(tx_enable && fault_latched[6] === 1'b0, "without content silence is not judged");
+        stuck_silent = 1'b0;
+        recover;
+        feeding = 1'b1;
         stuck_silent = 1'b1;
         go;
         cycles(100);
