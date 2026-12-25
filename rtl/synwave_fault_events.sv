@@ -61,6 +61,9 @@ module synwave_fault_events
             if (bits[i]) lowest = i[4:0];
     endfunction
 
+    // Outside the block below: the simulator does not take a call of this function from inside it.
+    wire [31:0] head_sum = ~crc_word(head_crc, 32'd0);  // CRC of the header with its own field at zero
+
     logic [31:0] word;
     always @* begin
         case (index)
@@ -73,7 +76,7 @@ module synwave_fault_events
             5'd6: word = boot_q[31:0];
             5'd7: word = boot_q[63:32];
             5'd8: word = generation_q;
-            5'd9: word = ~crc_word(head_crc, 32'd0);            // CRC of the header with its own field at zero
+            5'd9: word = head_sum;
             5'd10: word = {27'd0, code};
             5'd11: word = {16'd3, 16'd3};                       // latched and safety; CRITICAL
             5'd12: word = number_q;
