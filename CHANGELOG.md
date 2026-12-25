@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.0.4] - Emission gate, heartbeat and clock watch in simulation
+
 ### Documentation
 
 - README (eight languages): the emission gate in simulation, not connected to the outputs yet; test count.
