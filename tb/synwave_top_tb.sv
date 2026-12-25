@@ -310,6 +310,7 @@ module synwave_top_tb;
         recover;
 
         // ---------------------------------------------------------------- factory state and frames in
+        $display("stage: factory state and frames in");
         dark("after configuration");
         check(inhibit_reason[11] && inhibit_reason[1], "no ceiling and no heartbeat");
         send(MSG_GET_STATUS, 16'd0, 0, 32'd0, 32'd0, 1'b0);
@@ -339,6 +340,7 @@ module synwave_top_tb;
         dark("samples waiting are not samples sent");
 
         // ---------------------------------------------------------------- on air without ever having had a reference
+        $display("stage: on air without ever having had a reference");
         emission_permit = 1'b1;
         go;
         on_air("a unit that never had a reference emits");
@@ -348,6 +350,7 @@ module synwave_top_tb;
         check(sample_gaps == gaps_before, "the stream of blocks has no gap");
 
         // ---------------------------------------------------------------- DISARM
+        $display("stage: DISARM");
         send(MSG_ENGINE_DISARM, 16'd0, 1, 32'd0, 32'd0, 1'b0);
         dark("a DISARM frame cuts");
         check(!armed_state, "and disarms");
@@ -357,6 +360,7 @@ module synwave_top_tb;
         on_air("a fresh arm after DISARM");
 
         // ---------------------------------------------------------------- heartbeat lost
+        $display("stage: heartbeat lost");
         beating = 1'b0;
         cycles(1500);
         dark("heartbeat lost");
@@ -372,6 +376,7 @@ module synwave_top_tb;
         on_air("after the fault is cleared");
 
         // ---------------------------------------------------------------- blind detector
+        $display("stage: blind detector");
         stuck_silent = 1'b1;
         cycles(600);
         dark("a detector silent on air");
@@ -382,6 +387,7 @@ module synwave_top_tb;
         on_air("with the detector back");
 
         // ---------------------------------------------------------------- the memory stops answering
+        $display("stage: the memory stops answering");
         answering = 1'b0;
         cycles(2000);
         check(dma_fault && dma_cause == 3'd3, "the DMA read times out");
@@ -395,6 +401,7 @@ module synwave_top_tb;
         on_air("samples again after a flush");
 
         // ---------------------------------------------------------------- bus reset with a fault latched
+        $display("stage: bus reset with a fault latched");
         interlock_closed = 1'b0;
         cycles(50);
         interlock_closed = 1'b1;
@@ -415,6 +422,7 @@ module synwave_top_tb;
         on_air("after the bus reset and a new session");
 
         // ---------------------------------------------------------------- the strict rule, off by default
+        $display("stage: the strict rule, off by default");
         arm_order = 1'b0;
         tx_cmd = 1'b0;
         cycles(100);
@@ -432,6 +440,7 @@ module synwave_top_tb;
         on_air("not strict: it emits");
 
         // ---------------------------------------------------------------- a reference, then lost
+        $display("stage: a reference, then lost");
         ref_on = 1'b1;
         #600_000;
         check(!never_referenced && !ref_alarm, "the reference is measured");
