@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.0.3] - Unequal error protection, ETI input and frame checker in simulation
+
 - README (eight languages) and architecture page: what the repository does today and the current number of automated tests.
 - CI: a push starts the workflow only on `main`, so a pull request is checked once.
 - Unequal error protection of DAB audio in the DAB chain (simulation): the 64 profiles (`rtl/synwave_dab_uep.sv`), four puncturing parts and padding bits in the coder, the short form of the protection in the ETI input. Compared with the integer model and, bit for bit, with the coder of SYNWAVE-MUX; the end-to-end check carries one such sub-channel. The level of a sub-channel command is now three bits wide.

@@ -2,7 +2,7 @@
   "schema_version": "1.0",
   "ecosystem": "SYNWAVE",
   "name": "SYNWAVE-FPGA",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "role": "Real-time signal processing and hardware guards",
   "stack": "SystemVerilog",
   "technologies": [
@@ -16,7 +16,7 @@
   "hardware_bound": true,
   "family": "Signal chain",
   "parent": "SYNWAVE-CORE",
-  "native_version": "0.0.2",
+  "native_version": "0.0.3",
   "build": "iverilog and vvp on rtl/ and tb/",
   "notes": "Transmit guard, FM multiplex chain and DAB mode I OFDM modulator in SystemVerilog, compared with host models; simulation only, not synthesised. Nothing has run on SYNWAVE hardware."
 }
