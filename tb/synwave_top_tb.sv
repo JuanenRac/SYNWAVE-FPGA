@@ -198,14 +198,7 @@ module synwave_top_tb;
         @(negedge bus_clk) value = out_r_data;
     endtask
 
-    task automatic expect_event(input logic ok, input string what, input string detail);
-        if (ok !== 1'b1) begin
-            failures = failures + 1;
-            $display("FAIL %s: %s at %0t", what, detail, $time);
-        end
-    endtask
-
-    task automatic take_event(input integer code, input integer raw, input string what);
+    task automatic take_event(input integer code, input integer raw);
         logic [31:0] value;
         integer waited;
         waited = 0;
@@ -213,9 +206,11 @@ module synwave_top_tb;
             @(negedge bus_clk);
             waited = waited + 1;
         end
-        expect_event(out_full, what, "no FAULT_EVENT");
+        check(out_full, "no FAULT_EVENT");
+        $display("event %0d: full=%b", code, out_full);
         peek(LENGTH_AT, value);
-        expect_event(value == 32'd68, what, "length");
+        check(value == 32'd68, "event length");
+        $display("event %0d: length %0d", code, value);
         for (int i = 0; i < 17; i = i + 1) peek(11'(i), got[i]);
         for (int i = 0; i < 68; i = i + 1) begin
             @(negedge bus_clk);
@@ -226,11 +221,12 @@ module synwave_top_tb;
         @(negedge bus_clk);
         check_valid = 1'b0;
         check_last = 1'b0;
-        expect_event(check_done && check_result == RESULT_OK && check_type == MSG_FAULT_EVENT && check_flags == FLAG_EVENT,
-                     what, "the frame checker refuses it");
-        expect_event(got[6] == boot_id[31:0] && got[7] == boot_id[63:32] && got[8] == generation, what, "context");
-        expect_event(got[10] == code && got[11] == 32'h0003_0003 && got[13] == raw, what, "payload");
-        expect_event(got[12] == fault_events, what, "event number");
+        $display("event %0d: checked %b result %0d", code, check_done, check_result);
+        check(check_done && check_result == RESULT_OK && check_type == MSG_FAULT_EVENT && check_flags == FLAG_EVENT,
+              "the frame checker refuses the event");
+        check(got[6] == boot_id[31:0] && got[7] == boot_id[63:32] && got[8] == generation, "event context");
+        check(got[10] == code && got[11] == 32'h0003_0003 && got[13] == raw, "event payload");
+        check(got[12] == fault_events, "event number");
         @(negedge bus_clk) out_r_free = 1'b1;
         @(negedge bus_clk) out_r_free = 1'b0;
         cycles(10);
@@ -365,7 +361,8 @@ module synwave_top_tb;
         cycles(1500);
         dark("heartbeat lost");
         check(fault_latched[1], "latched");
-        take_event(1, 0, "heartbeat");
+        $display("latched %h, outbound full %b", fault_latched, out_full);
+        take_event(1, 0);
         cycles(300);
         check(!out_full, "one frame for one fault");
         beating = 1'b1;
@@ -380,7 +377,7 @@ module synwave_top_tb;
         stuck_silent = 1'b1;
         cycles(600);
         dark("a detector silent on air");
-        take_event(6, 2, "blind detector");
+        take_event(6, 2);
         stuck_silent = 1'b0;
         recover;
         go;
@@ -405,7 +402,7 @@ module synwave_top_tb;
         interlock_closed = 1'b0;
         cycles(50);
         interlock_closed = 1'b1;
-        take_event(3, 0, "interlock");
+        take_event(3, 0);
         streaming = 1'b0;
         arm_order = 1'b0;               // a bus reset with the order up would also latch the lost heartbeat
         tx_cmd = 1'b0;
@@ -413,7 +410,7 @@ module synwave_top_tb;
         rst_n = 1'b0;
         cycles(20);
         rst_n = 1'b1;
-        take_event(3, 0, "sent again after a bus reset");
+        take_event(3, 0);        // sent again
         recover;
         streaming = 1'b1;
         hello(32'h5E55_0001);
