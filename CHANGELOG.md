@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.0.6] - Level ramp and rescue image with frames
+
 ### Added
 
 - A level order now takes the time it asks for: the sum or one channel moves in a straight line over `ramp_ms` (`rtl/synwave_gain_ramp.sv`), on air only, in simulation. While it moves, the ceiling check counts the larger of the present and new values, and a silent detector is not judged.
