@@ -45,7 +45,7 @@ CERN-OHL-S-2.0 - see LICENSE
 | Technologies | SystemVerilog |
 | Cible | FPGA de classe Artix-7 |
 | Licence | CERN-OHL-S-2.0 |
-| Tests | 32 (`iverilog`, `unittest`) |
+| Tests | 36 (`iverilog`, `unittest`) |
 
 ## 📡 De quoi il s'agit
 
@@ -67,7 +67,7 @@ La chaîne FM/MPX de cette conception FPGA n'est qu'un banc de référence, en s
 
 ## 🔧 Ce qui existe aujourd'hui
 
-Tout est en SystemVerilog vérifié en simulation seulement : rien n'est synthétisé ni analysé en temps, il n'y a ni broches ni point de terminaison PCIe. Le chemin de sécurité est réuni : la porte d'émission rassemble le garde d'émission (désactivé après réinitialisation), le plafond de niveau, le défaut verrouillé, la surveillance du signal de vie et de l'horloge d'échantillonnage et la somme des porteuses, et la conception complète l'associe aux registres de commande, aux boîtes de trames, au lecteur DMA et à la protection de maintien sans référence. Un moteur de messages répond aux trames de l'hôte : session, état, plafond de niveau et, seulement s'il est activé (désactivé d'usine), armement, émission, changement de niveau et effacement d'un défaut. Sans permission d'émettre, ou au-dessus du plafond, les échantillons sont nuls. Également simulés, hors du trajet du signal : une chaîne FM comme banc de référence, une chaîne DAB mode I d'ETI(NI) ou d'octets vers I/Q, une libération de trames pour réseaux à fréquence unique, les deux variantes de sortie et une image de secours.
+Tout est en SystemVerilog vérifié en simulation seulement : rien n'est synthétisé ni analysé en temps, il n'y a ni broches ni point de terminaison PCIe. Le chemin de sécurité est réuni : la porte d'émission rassemble le garde d'émission (désactivé après réinitialisation), le plafond de niveau, le défaut verrouillé, la surveillance du signal de vie et de l'horloge d'échantillonnage et la somme des porteuses, et la conception complète l'associe aux registres de commande, aux boîtes de trames, au lecteur DMA et à la protection de maintien sans référence. Un moteur de messages répond aux trames de l'hôte : session, état, plafond de niveau et, seulement s'il est activé (désactivé d'usine), armement, émission, changement de niveau et effacement d'un défaut. Sans permission d'émettre, ou au-dessus du plafond, les échantillons sont nuls. Également simulés, hors du trajet du signal : une chaîne FM comme banc de référence, une chaîne DAB mode I d'ETI(NI) ou d'octets vers I/Q, une libération de trames pour réseaux à fréquence unique, les deux variantes de sortie et une image de secours. Quatre ensembles DAB peuvent aussi être placés côte à côte dans un seul flux I/Q à 12,288 MS/s, vérifié en simulation par rapport à l'ETI envoyé.
 
 ## 📊 État du projet
 

@@ -45,7 +45,7 @@ CERN-OHL-S-2.0 - see LICENSE
 | Tecnologie | SystemVerilog |
 | Destinazione | FPGA di classe Artix-7 |
 | Licenza | CERN-OHL-S-2.0 |
-| Test | 32 (`iverilog`, `unittest`) |
+| Test | 36 (`iverilog`, `unittest`) |
 
 ## 📡 Che cos'è
 
@@ -67,7 +67,7 @@ La catena FM/MPX di questo progetto FPGA è solo un banco di riferimento, in sim
 
 ## 🔧 Cosa c'è oggi
 
-È tutto SystemVerilog verificato solo in simulazione: nulla è sintetizzato o analizzato nei tempi, non ci sono pin né endpoint PCIe. Il percorso di sicurezza è unito: la porta di emissione riunisce la protezione di trasmissione (spenta dopo il reset), il limite di livello, il guasto memorizzato, la sorveglianza del battito e del clock dei campioni e la somma delle portanti, e il progetto completo la collega ai registri di controllo, alle caselle dei frame, al lettore DMA e alla riserva di holdover. Un motore dei messaggi risponde ai frame dell'host: sessione, stato, limite di livello e, solo se attivato (spento di fabbrica), armamento, emissione, cambio di livello e cancellazione di un guasto. Senza permesso di emettere, o sopra il limite, i campioni sono zero. Anche simulati, fuori dal percorso del segnale: una catena FM come banco di riferimento, una catena DAB modo I da ETI(NI) o byte a I/Q, un rilascio dei frame per reti a frequenza singola, le due varianti di uscita e un'immagine di recupero.
+È tutto SystemVerilog verificato solo in simulazione: nulla è sintetizzato o analizzato nei tempi, non ci sono pin né endpoint PCIe. Il percorso di sicurezza è unito: la porta di emissione riunisce la protezione di trasmissione (spenta dopo il reset), il limite di livello, il guasto memorizzato, la sorveglianza del battito e del clock dei campioni e la somma delle portanti, e il progetto completo la collega ai registri di controllo, alle caselle dei frame, al lettore DMA e alla riserva di holdover. Un motore dei messaggi risponde ai frame dell'host: sessione, stato, limite di livello e, solo se attivato (spento di fabbrica), armamento, emissione, cambio di livello e cancellazione di un guasto. Senza permesso di emettere, o sopra il limite, i campioni sono zero. Anche simulati, fuori dal percorso del segnale: una catena FM come banco di riferimento, una catena DAB modo I da ETI(NI) o byte a I/Q, un rilascio dei frame per reti a frequenza singola, le due varianti di uscita e un'immagine di recupero. Quattro ensemble DAB possono inoltre essere affiancati in un unico flusso I/Q a 12,288 MS/s, verificato in simulazione rispetto all'ETI inviato.
 
 ## 📊 Stato del progetto
 

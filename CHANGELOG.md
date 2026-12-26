@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- README files (eight languages): four DAB ensembles in one I/Q stream (simulation) and the number of tests.
+
 ## [0.0.6] - Level ramp and rescue image with frames
 
 ### Added
