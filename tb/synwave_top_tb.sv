@@ -70,7 +70,8 @@ module synwave_top_tb;
         .RAMP_UP(16384), .RAMP_DOWN(32768), .HEARTBEAT_LIMIT(2000), .CLOCK_WINDOW(80), .CLOCK_MIN_EDGES(8),
         .CLOCK_MAX_EDGES(12), .MUTE_DEADLINE(100), .BLIND_LIMIT(200), .DMA_TIMEOUT(600), .BLOCK_WORDS(BLOCK),
         .FM_LIMIT_S(5), .DAB_LIMIT_S(3), .GRACE_S(1), .RECOVER_S(3), .GATE_PERIODS(2000), .SETTLE_CYCLES(20),
-        .BUS_PER_MS(100), .WATCHDOG_MS(50)
+        .BUS_PER_MS(100), .WATCHDOG_MS(50),
+        .CLK_PER_MS(400)
     ) dut (.*);
 
     // ------------------------------------------------------------------------------------------------ the host memory
@@ -384,6 +385,15 @@ module synwave_top_tb;
         check(tx_enable && heard > 300, what);
     endtask
 
+    // The largest sample of a stretch: between two blocks a sample may be zero.
+    task automatic loudest(input integer length, output integer top);
+        top = 0;
+        repeat (length) begin
+            @(negedge clk);
+            if ($signed(out_i) > top) top = $signed(out_i);
+        end
+    endtask
+
     task automatic dark(input string what);
         check(!tx_enable && out_i == 0 && out_q == 0, what);
     endtask
@@ -393,6 +403,7 @@ module synwave_top_tb;
     end
 
     logic [31:0] gaps_before;
+    integer heard_level;
 
     initial begin
         cycles(10);
@@ -625,7 +636,13 @@ module synwave_top_tb;
         order(MSG_LEVEL_SET_REQUEST, 10, 4, {16'd100, 16'd255}, 32'h4000_0000, generation, 0, MSG_LEVEL_SET_REPLY,
               RESULT_OK);
         check(answer[15] == 32'h4000_0000, "the level applied");
-        cycles(700);
+        // 100 ms of 400 cycles each: a quarter of the way it is still between the two levels.
+        cycles(10000);
+        loudest(600, heard_level);
+        check(heard_level > SAMPLE / 8 + 100 && heard_level < SAMPLE / 4 - 50, "the level moves over ramp_ms");
+        cycles(35000);
+        loudest(600, heard_level);
+        check(heard_level <= SAMPLE / 8 + 2 && heard_level >= SAMPLE / 8 - 2, "the level reached");
         on_air("still on air at the lower level");
         order(MSG_LEVEL_SET_REQUEST, 11, 4, {16'd100, 16'd255}, 32'hC000_0000, generation, 0, MSG_LEVEL_SET_REPLY,
               RESULT_OUT_OF_RANGE);

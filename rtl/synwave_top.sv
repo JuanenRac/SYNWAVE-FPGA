@@ -39,7 +39,8 @@ module synwave_top #(
     parameter int MAIL_DOORBELL   = 'h501,
     parameter int BUS_PER_MS      = 125_000,  // `bus_clk` cycles of one millisecond
     parameter int ORDER_WAIT      = 1024,     // `bus_clk` cycles the guard has to answer an order
-    parameter int WATCHDOG_MS     = 0         // told to the host in HELLO_ACK
+    parameter int WATCHDOG_MS     = 0,        // told to the host in HELLO_ACK
+    parameter int CLK_PER_MS      = 122_880   // `clk` cycles of one millisecond, for the time of a level change
 ) (
     input  logic                     bus_clk,
     input  logic                     clk,
@@ -321,12 +322,13 @@ module synwave_top #(
     logic [31:0]             g_ceiling_value, g_load_sum, br_clear_event;
     logic [CHANNELS*32-1:0]  g_load_gain;
     logic [CHANNELS-1:0]     g_load_active;
+    logic [15:0]             g_load_ramp, order_ramp;
     logic [12:0]             br_clear_bits;
     logic [4:0] first_cause;
     synwave_rf_gate #(
         .CHANNELS(CHANNELS), .RAMP_UP(RAMP_UP), .RAMP_DOWN(RAMP_DOWN), .HEARTBEAT_LIMIT(HEARTBEAT_LIMIT),
         .CLOCK_WINDOW(CLOCK_WINDOW), .CLOCK_MIN_EDGES(CLOCK_MIN_EDGES), .CLOCK_MAX_EDGES(CLOCK_MAX_EDGES),
-        .MUTE_DEADLINE(MUTE_DEADLINE), .BLIND_LIMIT(BLIND_LIMIT)
+        .MUTE_DEADLINE(MUTE_DEADLINE), .BLIND_LIMIT(BLIND_LIMIT), .CLK_PER_MS(CLK_PER_MS)
     ) gate (
         .clk(clk), .safe_clk(safe_clk), .cfg_rst_n(cfg_rst_n), .rst_n(rst_n), .emission_permit(emission_permit),
         .armed(armed), .tx_cmd(tx_asked), .interlock_closed(interlock_closed), .clock_locked(clock_locked),
@@ -335,8 +337,8 @@ module synwave_top #(
         .mute_fb(mute_fb), .permit_fb(permit_fb), .fb_valid(fb_valid), .mute_ack(mute_ack | br_mute_ack),
         .ceiling_req(g_ceiling_req), .ceiling_value(g_ceiling_value), .ceiling_done(ceiling_done),
         .ceiling_result(ceiling_result), .ceiling(ceiling), .load_req(g_load_req), .load_sum_gain(g_load_sum),
-        .load_gain(g_load_gain), .load_active(g_load_active), .load_done(load_done), .load_result(load_result),
-        .over_ceiling(over_ceiling), .in_valid(1'b1),
+        .load_gain(g_load_gain), .load_active(g_load_active), .load_ramp_ms(g_load_ramp), .load_done(load_done),
+        .load_result(load_result), .over_ceiling(over_ceiling), .level_moving(), .in_valid(1'b1),
         .in_i({{((CHANNELS-1)*16){1'b0}}, play_i}), .in_q({{((CHANNELS-1)*16){1'b0}}, play_q}), .out_valid(out_valid), .out_i(out_i),
         .out_q(out_q), .clear_req(engine_enable ? br_clear_req : clear_req),
         .clear_bits(engine_enable ? br_clear_bits : clear_bits),
@@ -448,8 +450,8 @@ module synwave_top #(
         .over_ceiling(state_sync[34]), .muted(state_sync[35]), .fault_latched(latched_bus), .uptime_s(uptime_s),
         .arm_order(eng_arm), .tx_order(eng_tx), .ceiling_go(ceiling_go), .ceiling_value(order_ceiling),
         .ceiling_answer(ceiling_answer), .ceiling_result(order_ceiling_result), .ceiling_stored(ceiling_stored),
-        .level_go(level_go), .level_channel(order_channel), .level_gain(order_level), .level_answer(level_answer),
-        .level_result(order_level_result), .committed_sum(committed_sum), .committed_gain(committed_gain),
+        .level_go(level_go), .level_channel(order_channel), .level_gain(order_level), .level_ramp_ms(order_ramp),
+        .level_answer(level_answer), .level_result(order_level_result), .committed_sum(committed_sum), .committed_gain(committed_gain),
         .committed_active(committed_active), .clear_go(clear_go), .clear_bits(order_bits),
         .clear_event(order_event), .clear_answer(clear_answer), .clear_result(order_clear_result),
         .clear_muted(clear_muted), .clear_left(clear_left), .full(out_full), .others_want(ev_wants),
@@ -461,7 +463,8 @@ module synwave_top #(
         .bus_clk(bus_clk), .clk(clk), .safe_clk(safe_clk), .cfg_rst_n(cfg_rst_n), .ceiling_go(ceiling_go),
         .ceiling_value(order_ceiling), .ceiling_answer(ceiling_answer), .ceiling_result(order_ceiling_result),
         .ceiling_stored(ceiling_stored), .level_go(level_go), .level_channel(order_channel), .level_gain(order_level),
-        .level_answer(level_answer), .level_result(order_level_result), .committed_sum(committed_sum),
+        .level_ramp_ms(order_ramp), .level_answer(level_answer), .level_result(order_level_result),
+        .committed_sum(committed_sum),
         .committed_gain(committed_gain), .committed_active(committed_active), .clear_go(clear_go),
         .clear_bits(order_bits), .clear_event(order_event), .clear_answer(clear_answer),
         .clear_result(order_clear_result), .clear_muted(clear_muted), .clear_left(clear_left),
@@ -470,7 +473,8 @@ module synwave_top #(
         .gate_ceiling_req(g_ceiling_req), .gate_ceiling_value(g_ceiling_value), .gate_ceiling_done(ceiling_done),
         .gate_ceiling_result(ceiling_result), .gate_ceiling(ceiling), .gate_load_req(g_load_req),
         .gate_load_sum(g_load_sum), .gate_load_gain(g_load_gain), .gate_load_active(g_load_active),
-        .gate_load_done(load_done), .gate_load_result(load_result), .mute_fb(mute_fb), .fb_valid(fb_valid),
+        .gate_load_ramp_ms(g_load_ramp), .gate_load_done(load_done), .gate_load_result(load_result),
+        .mute_fb(mute_fb), .fb_valid(fb_valid),
         .gate_mute_ack(br_mute_ack), .gate_clear_req(br_clear_req), .gate_clear_bits(br_clear_bits),
         .gate_clear_event(br_clear_event), .gate_clear_done(clear_done), .gate_clear_result(clear_result),
         .gate_fault_latched(fault_latched)

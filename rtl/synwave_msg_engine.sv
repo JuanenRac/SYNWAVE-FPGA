@@ -22,7 +22,8 @@ module synwave_msg_engine
     parameter int CHANNELS    = 4,
     parameter int BUS_PER_MS  = 125_000,   // `clk` cycles of one millisecond, for the validity of an arm
     parameter int ORDER_WAIT  = 1024,      // `clk` cycles the guard has to answer an order
-    parameter int WATCHDOG_MS = 0          // told to the host in HELLO_ACK; 0 = not known
+    parameter int WATCHDOG_MS = 0,         // told to the host in HELLO_ACK; 0 = not known
+    parameter int RESCUE      = 0          // 1: the rescue image, which carries out no order but DISARM
 ) (
     input  logic                    clk,
     input  logic                    rst_n,
@@ -60,6 +61,7 @@ module synwave_msg_engine
     output logic                    level_go,
     output logic [7:0]              level_channel,    // 255 = the sum
     output logic [31:0]             level_gain,
+    output logic [15:0]             level_ramp_ms,    // time of the change, 20 to 10000
     input  logic                    level_answer,
     input  logic [1:0]              level_result,     // 0 applied, 1 no ceiling, 2 above it
     input  logic [31:0]             committed_sum,    // what the committed configuration loaded: never go above it
@@ -86,6 +88,7 @@ module synwave_msg_engine
     localparam int PAY_WORDS = 14;                    // the largest reply, STATUS_REPLY, is 56 bytes
     localparam logic [31:0] NO_FIELD = 32'hFFFF_FFFF;
     localparam logic [3:0] STATE_DISARMED = 4'd3, STATE_ARMED = 4'd9, STATE_TX = 4'd10, STATE_FAULT = 4'd11;
+    localparam logic [3:0] STATE_DISCOVERY = 4'd1;
 
     typedef enum logic [3:0] {
         IDLE, DECIDE, ARM_WAIT, TX_WAIT, CEIL_WAIT, LEVEL_WAIT, CLEAR_WAIT, ROOM, BUILD, LENGTH, RING
@@ -133,8 +136,8 @@ module synwave_msg_engine
     wire [31:0] ahead = seq_q - last_sequence;
     wire        jumped = gap || ahead != 32'd1;          // with the frame in hand
     wire [31:0] causes = inhibit_reason & 32'hFFFF_FFFE;
-    wire [3:0]  state_now = |fault_latched ? STATE_FAULT : tx_enable ? STATE_TX : armed_state ? STATE_ARMED
-                                                                                             : STATE_DISARMED;
+    wire [3:0]  state_now = RESCUE != 0 ? STATE_DISCOVERY : |fault_latched ? STATE_FAULT : tx_enable ? STATE_TX
+                                                               : armed_state ? STATE_ARMED : STATE_DISARMED;
     wire is_order = type_q == MSG_ENGINE_ARM_REQUEST || type_q == MSG_TX_ACTIVATE_REQUEST ||
                     type_q == MSG_FAULT_CLEAR_REQUEST || type_q == MSG_LEVEL_SET_REQUEST ||
                     type_q == MSG_LEVEL_CEILING_SET_REQUEST;
@@ -296,6 +299,7 @@ module synwave_msg_engine
             level_go <= 1'b0;
             level_channel <= 8'd0;
             level_gain <= 32'd0;
+            level_ramp_ms <= 16'd0;
             clear_go <= 1'b0;
             clear_bits <= 32'd0;
             clear_event <= 32'd0;
@@ -375,7 +379,8 @@ module synwave_msg_engine
                                 answer(last_reply_type, last_reply, last_reply_bytes);
                             else
                                 refuse(RESULT_TXN_CONFLICT, 16'd0);
-                        end else if (!engine_enable && type_q != MSG_LEVEL_CEILING_SET_REQUEST) begin
+                        end else if (RESCUE != 0 ||
+                                     (!engine_enable && type_q != MSG_LEVEL_CEILING_SET_REQUEST)) begin
                             refuse(RESULT_NOT_READY, 16'd0);
                         end else if (jumped && (type_q == MSG_ENGINE_ARM_REQUEST || type_q == MSG_TX_ACTIVATE_REQUEST)) begin
                             refuse(RESULT_BAD_STATE, 16'd1);
@@ -425,6 +430,7 @@ module synwave_msg_engine
                                 end else begin
                                     level_channel <= asked_channel;
                                     level_gain <= w1;
+                                    level_ramp_ms <= asked_ramp;
                                     level_go <= 1'b1;
                                     phase <= LEVEL_WAIT;
                                 end

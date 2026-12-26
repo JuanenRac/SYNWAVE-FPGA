@@ -4,6 +4,11 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- A level order now takes the time it asks for: the sum or one channel moves in a straight line over `ramp_ms` (`rtl/synwave_gain_ramp.sv`), on air only, in simulation. While it moves, the ceiling check counts the larger of the present and new values, and a silent detector is not judged.
+- Rescue image in simulation: it now takes frames. A session can be opened, the state is told as `DISCOVERY` and a disarm is acknowledged; every configuration, arming and level frame is answered `NOT_READY`.
+
 ## [0.0.5] - Message engine and level ceiling in simulation
 
 ### Added

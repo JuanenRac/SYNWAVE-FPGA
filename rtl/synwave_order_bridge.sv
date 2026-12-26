@@ -26,6 +26,7 @@ module synwave_order_bridge #(
     input  logic                    level_go,
     input  logic [7:0]              level_channel,
     input  logic [31:0]             level_gain,
+    input  logic [15:0]             level_ramp_ms,     // held until the answer, like the gain
     output logic                    level_answer,
     output logic [1:0]              level_result,
     output logic [31:0]             committed_sum,
@@ -54,6 +55,7 @@ module synwave_order_bridge #(
     output logic [31:0]             gate_load_sum,
     output logic [CHANNELS*32-1:0]  gate_load_gain,
     output logic [CHANNELS-1:0]     gate_load_active,
+    output logic [15:0]             gate_load_ramp_ms,
     input  logic                    gate_load_done,
     input  logic [1:0]              gate_load_result,
     // Safety clock side.
@@ -99,7 +101,9 @@ module synwave_order_bridge #(
         gate_load_sum = port_load_sum;
         gate_load_gain = port_load_gain;
         gate_load_active = port_load_active;
+        gate_load_ramp_ms = 16'd0;                     // the plain load port applies at once
         if (level_pulse && !port_load_req) begin
+            gate_load_ramp_ms = level_ramp_ms;
             gate_load_sum = level_channel == 8'd255 ? level_gain : applied_sum;
             gate_load_gain = applied_gain;
             gate_load_active = applied_active;

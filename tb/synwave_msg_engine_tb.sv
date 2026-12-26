@@ -23,6 +23,7 @@ module synwave_msg_engine_tb;
     logic [12:0] fault_latched = 13'd0;
     logic        arm_order, tx_order, ceiling_go, level_go, clear_go;
     logic [31:0] ceiling_value, level_gain, clear_bits, clear_event, replies_dropped;
+    logic [15:0] level_ramp_ms;
     logic [7:0]  level_channel;
     logic        ceiling_answer = 1'b0, level_answer = 1'b0, clear_answer = 1'b0, clear_muted = 1'b1;
     logic [1:0]  ceiling_result = 2'd0, level_result = 2'd0, clear_result = 2'd0;
