@@ -11,7 +11,7 @@
     "Artix-7"
   ],
   "deployment_target": "Artix-7 class FPGA",
-  "maturity": "scaffolding",
+  "maturity": "functional",
   "evidence": "simulator",
   "hardware_bound": true,
   "family": "Signal chain",

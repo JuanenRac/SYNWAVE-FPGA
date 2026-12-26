@@ -27,7 +27,7 @@ CERN-OHL-S-2.0 - see LICENSE
   <img src="https://img.shields.io/badge/License-CERN--OHL--S%202.0-D90429.svg" alt="CERN-OHL-S-2.0">
   <img src="https://img.shields.io/badge/Language-SystemVerilog-5E656E.svg" alt="Language: SystemVerilog">
   <img src="https://img.shields.io/badge/Version-0.0.6-D90429.svg" alt="Version: 0.0.6">
-  <img src="https://img.shields.io/badge/Maturity-scaffolding-0B0B0D.svg" alt="Maturity: scaffolding">
+  <img src="https://img.shields.io/badge/Maturity-functional-0B0B0D.svg" alt="Maturity: functional">
 </p>
 
 ---
@@ -41,7 +41,7 @@ CERN-OHL-S-2.0 - see LICENSE
 | | |
 |---|---|
 | 版本 | `0.0.6` |
-| 成熟度 | 初期阶段 |
+| 成熟度 | 可用 |
 | 技术栈 | SystemVerilog |
 | 目标环境 | Artix-7 级 FPGA |
 | 许可证 | CERN-OHL-S-2.0 |

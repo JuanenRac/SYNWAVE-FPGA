@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Project manifest: maturity `functional`, shown by the README files and the banner. Tried with automated tests and simulation, not on real hardware.
+
 ### Added
 
 - Correction of an analog I/Q modulator in simulation (`rtl/synwave_iq_correct.sv`): gains, a cross term and two offsets, taken together, refused when out of their window, off after reset. Compared clock by clock with its integer model.
