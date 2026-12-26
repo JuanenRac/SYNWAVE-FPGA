@@ -45,7 +45,7 @@ CERN-OHL-S-2.0 - see LICENSE
 | 技术栈 | SystemVerilog |
 | 目标环境 | Artix-7 级 FPGA |
 | 许可证 | CERN-OHL-S-2.0 |
-| 测试 | 29 (`iverilog`, `unittest`) |
+| 测试 | 32 (`iverilog`, `unittest`) |
 
 ## 📡 项目简介
 

@@ -19,7 +19,7 @@ In simulation only (`tb/synwave_sfn_release_tb.sv`, two sites with different del
 ## Safety latch and host link
 
 
-These blocks, in simulation only: not synthesised or timed, without pins, a PCIe endpoint or a memory controller. `rtl/synwave_top.sv` joins them (see "Joined design" in [REGISTER_MAP.md](REGISTER_MAP.md)).
+These blocks, in simulation only: not synthesised or timed, without pins, a PCIe endpoint or a memory controller. `rtl/synwave_top.sv` joins them (see "Joined design" in [REGISTER_MAP.md](https://github.com/JuanenRac/SYNWAVE-FPGA/blob/main/docs/REGISTER_MAP.md)).
 
 | Block | What it does |
 |---|---|
