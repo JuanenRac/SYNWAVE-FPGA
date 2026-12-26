@@ -41,6 +41,7 @@ module synwave_dab_mux4_tb;
     end
 
     logic [7:0] stream0 [0:(1 << 18) - 1], stream1 [0:(1 << 18) - 1], stream2 [0:(1 << 18) - 1], stream3 [0:(1 << 18) - 1];
+    integer length0, length1, length2, length3;
     integer length [0:3], fed [0:3], taken [0:3], capture [0:3];
     integer composite, got = 0, tick = 0, waited = 0, c;
     reg [2047:0] directory;
@@ -78,8 +79,13 @@ module synwave_dab_mux4_tb;
 
     initial begin
         if (!$value$plusargs("dir=%s", directory)) $fatal(1, "missing +dir");
-        if (!$value$plusargs("bytes0=%d", length[0]) || !$value$plusargs("bytes1=%d", length[1])
-            || !$value$plusargs("bytes2=%d", length[2]) || !$value$plusargs("bytes3=%d", length[3])) $fatal(1, "missing +bytes");
+        // A plusarg can only be read into a variable, not into a word of an array.
+        if (!$value$plusargs("bytes0=%d", length0) || !$value$plusargs("bytes1=%d", length1)
+            || !$value$plusargs("bytes2=%d", length2) || !$value$plusargs("bytes3=%d", length3)) $fatal(1, "missing +bytes");
+        length[0] = length0;
+        length[1] = length1;
+        length[2] = length2;
+        length[3] = length3;
         if (!$value$plusargs("inc0=%h", word)) $fatal(1, "missing +inc0");
         phase_inc[0 +: 48] = word;
         if (!$value$plusargs("inc1=%h", word)) $fatal(1, "missing +inc1");
