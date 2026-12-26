@@ -12,6 +12,8 @@ All notable changes to this project are documented here.
 
 Not synthesised and not tried on a board. The stream is at 12.288 MS/s; the interpolation to the rate of a converter is not made.
 
+- README files (eight languages): four DAB ensembles in one I/Q stream (simulation) and the number of tests.
+
 ## [0.0.6] - Level ramp and rescue image with frames
 
 ### Added
