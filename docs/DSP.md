@@ -95,11 +95,29 @@ The testbench of the chain of four uses four adjacent blocks, 1.712 MHz apart, a
 
 `tb/synwave_dab_combine_tb.sv` compares the combiner alone with the model on random samples from a fixed seed, with late and switched-off channels, the mute, the ramp and saturation.
 
-Missing: the ensembles share no time stamp (they leave together because they start together), a missing stream stops the four instead of ramping its ensemble down, one inverse FFT per chain instead of a shared one, no interpolation from 12.288 MS/s to a converter rate and no oscillator there, no correction of the sine table (its spurs are those of 12 bits of phase), no crest factor reduction. The arithmetic of an output sample is done in one clock: a device would need it pipelined, and no resource or timing figure exists. It is not wired to the transmit guard, the emission gate or an output block. The receiver of the check has no synchronisation and sees no noise or channel.
+Missing: the ensembles share no time stamp (they leave together because they start together), a missing stream stops the four instead of ramping its ensemble down, one inverse FFT per chain instead of a shared one, no interpolation from 12.288 MS/s to a converter rate and no oscillator there, no correction of the sine table (its spurs are those of 12 bits of phase), no crest factor reduction. The arithmetic of an output sample is done in one clock: a device would need it pipelined, and no resource or timing figure exists. It is not wired to the transmit guard or the emission gate. The receiver of the check has no synchronisation and sees no noise or channel.
+
+## From four ensembles to the words of the bus
+
+`rtl/synwave_dab_out.sv` is `rtl/synwave_dab_mux4.sv`, the correction of the analog modulator, the parallel output and the self-test pattern in one. In simulation only; nothing has been synthesised or tried on a board.
+
+### Correction of the analog modulator
+
+For the variant with an analog I/Q modulator. `rtl/synwave_iq_correct.sv` computes `i' = gain_i * i + dc_i` and `q' = gain_q * q + cross * i + dc_q` (gains in Q2.16, offsets in output units): this undoes a gain and phase imbalance up to a constant rotation, and cancels the leak of the carrier. The five numbers are taken together; a set out of the window (gains 0.5 to 1.5, cross to 0.5, offsets to 4096) is refused and counted, and the set in use is kept. It is off after reset. It does not measure anything: where the numbers come from is for the software, and there is none yet. It does not correct an imbalance that changes with frequency, or a delay between I and Q.
+
+`tb/synwave_iq_correct_tb.sv` compares it clock by clock with the integer model (`tb/model/iq_cal_model.py`) on 4000 random cases. In the model tests, a tone through an invented modulator (0.5 dB, 4 degrees, offsets) has its image and carrier under -70 dB after the correction. In the run of four ensembles the invented imperfection is 0.8 dB and 6 degrees plus offsets: without the correction the image of each ensemble falls on the one at the opposite offset; with it, what the modulator model radiates is decoded back to the ETI(NI) sent and the power outside the blocks stays under -50 dB.
+
+### Self-test pattern
+
+`rtl/synwave_prbs_gen.sv` makes PRBS7 (x^7 + x^6 + 1) or PRBS15 (x^15 + x^14 + 1), 32 bits per step; `rtl/synwave_prbs_check.sv` locks to it by itself, counts wrong bits once each, loses the lock on a broken line and never locks on a stuck one. In `rtl/synwave_dab_out.sv` the pattern reaches the bus only while the output is silent (`mute`, or no permission), and leaves in the same clock in which the mute does; the testbench asks for it during the whole transmission and requires that it never shows. The checker is there for a loop back: no converter reads this pattern (the fixed pairs of `test_en` are the ones for the sample error detector of a converter), and the JESD204B output has no pattern of its own.
+
+### A fault in one ensemble
+
+The run of four repeats one transmission frame with one bad ETI(NI) frame in one ensemble: it is counted, and the I/Q of the other three is the same byte for byte. A stream that stops altogether still stops the four.
 
 ## Output blocks
 
-Not joined to the chain above or to each other. What a converter or a vendor core would do with their words is not shown by these testbenches.
+Not joined to each other, and only the parallel output to the chain above. What a converter or a vendor core would do with their words is not shown by these testbenches.
 
 | Block | File | What it does |
 |---|---|---|

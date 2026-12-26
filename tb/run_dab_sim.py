@@ -27,6 +27,8 @@ BENCHES = {
     "synwave_dab_coder": ("synwave_dab_uep", "synwave_dab_profile", "synwave_dab_coder"),
     "synwave_carrier_sum": ("synwave_carrier_sum",),
     "synwave_eco_out": ("synwave_eco_out",),
+    "synwave_iq_correct": ("synwave_iq_correct",),
+    "synwave_prbs": ("synwave_prbs_gen", "synwave_prbs_check"),
     "synwave_jesd_tx": ("synwave_jesd_tx",),
     "synwave_dab_combine": ("synwave_carrier_sum", "synwave_dab_combine"),
     "synwave_dab_tx": CHAIN,
@@ -76,6 +78,10 @@ def main() -> int:
 
     tool(*CXX, "-o", "build/dab/vectors", "tb/model/dab_vectors.cpp")
     tool("build/dab/vectors", "build/dab")
+    sys.path.insert(0, str(ROOT / "tb" / "model"))
+    import iq_cal_model  # noqa: PLC0415
+
+    iq_cal_model.write_vectors(WORK)
     if arguments.mux:
         include = (arguments.mux.resolve() / "include").as_posix()
         tool(*CXX, "-isystem", include, "-o", "build/dab/crosscheck", "tb/model/dab_mux_crosscheck.cpp")
