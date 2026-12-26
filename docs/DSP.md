@@ -4,8 +4,9 @@ A first FM multiplex chain, a DAB mode I chain and the output blocks in SystemVe
 
 ```bash
 python3 tb/run_dsp_sim.py      # needs iverilog and vvp; also run by the "DSP simulation" workflow
-python3 tb/model/test_models.py   # the host models alone, no simulator needed (7 tests)
+python3 tb/model/test_models.py   # the host models alone, no simulator needed (10 tests)
 python3 tb/run_dab_sim.py      # DAB chain and output blocks; needs g++ too; the "DAB chain simulation" workflow
+python3 tb/run_dab_mux4_sim.py --mux MUX --tools TOOLS   # four ensembles in one I/Q stream; same workflow, its own job
 ```
 
 The sample rates and levels of the testbenches are example values for the simulation. They are inputs of the blocks, not settings of any equipment.
@@ -68,7 +69,33 @@ The testbench `tb/synwave_dab_eti_tx_tb.sv` compares every I/Q sample with the i
 
 With `--mux` and `--tools` the runner also takes an ETI(NI) stream of SYNWAVE-MUX (random bytes as sub-channel data) through the logic. `tb/model/dab_receive.py`, a receiver written for this bench, demodulates the capture, decodes it with the sub-channels the FIC describes and writes ETI(NI) again: the FIC of 20 CIFs and the sub-channels of the 5 CIFs that can be de-interleaved in full have to be the bytes sent, and SYNWAVE-TOOLS has to read the stream without errors. The I/Q is also compared with the floating-point modulator of SYNWAVE-MUX. The receiver has no synchronisation and sees no noise or channel, so this shows nothing about radio reception.
 
-Missing: TII, the time stamp of the input frames, the history of a sub-channel that moves in a reconfiguration, double buffering (the encoder does not receive while it sends), interpolation to the converter rate and the shift of each ensemble to its frequency. The frame and interleaver memories are written as plain arrays; a device would need block and external memory.
+Missing in this chain: TII, the time stamp of the input frames, the history of a sub-channel that moves in a reconfiguration, double buffering (the encoder does not receive while it sends), interpolation up to the converter rate and the shift of the group of ensembles to its place in the band (see the next section for up to 12.288 MS/s). The frame and interleaver memories are written as plain arrays; a device would need block and external memory.
+
+## Four ensembles in one I/Q stream
+
+`rtl/synwave_dab_mux4.sv` is four of the chains above (from ETI) and `rtl/synwave_dab_combine.sv`, which puts their I/Q side by side in one stream. In simulation only.
+
+| Step | What it does |
+|---|---|
+| Interpolation | Each ensemble from 2.048 to 12.288 MS/s: polyphase FIR of 96 taps (`rtl/synwave_dab_interp6.hex`), flat within 0.05 dB up to 768 kHz and over 60 dB down from 1 280 kHz |
+| Frequency | One oscillator per ensemble: 48 bits of phase, 12 bits of them into the sine table. The offset is a signed word, the fraction of 12.288 MHz times 2^48, computed by the host |
+| Sum | `rtl/synwave_carrier_sum.sv`: gain per ensemble, gain of the sum, ramp, saturation counted, mute |
+
+- One output sample is made when `sample_en` is 1 and every enabled channel has its sample; a late channel stops them all, so they stay aligned sample for sample.
+- `channel_enable` switches each ensemble off: it is not waited for, its input is thrown away and it adds nothing.
+- Out of reset, with every control at zero, the output is zero; it sounds only with `safe_ok`, a rise of `run`, an enabled channel and a gain.
+- The saturations of the filters and mixers (`limit_count`) and of the sum (`clip_count`) are counted.
+
+The testbench of the chain of four uses four adjacent blocks, 1.712 MHz apart, as offsets of -2 568, -856, +856 and +2 568 kHz around their middle. `tb/run_dab_mux4_sim.py` has SYNWAVE-MUX write four different ensembles (random bytes from fixed seeds) and checks the result against them:
+
+1. the composite is, byte for byte, the integer model (`tb/model/dab_combine_model.hpp`) applied to the I/Q of the four chains;
+2. the I/Q of each chain is within 1 % RMS of the floating-point modulator of SYNWAVE-MUX;
+3. the carriers of each ensemble, read out of the composite and decoded, give the FIC of 20 CIFs and the sub-channels of 5 CIFs as sent, and SYNWAVE-TOOLS reads the result without errors;
+4. in three symbols, the power outside the four blocks is under -50 dB of the power inside and every carrier is within 0.25 dB of the mean.
+
+`tb/synwave_dab_combine_tb.sv` compares the combiner alone with the model on random samples from a fixed seed, with late and switched-off channels, the mute, the ramp and saturation.
+
+Missing: the ensembles share no time stamp (they leave together because they start together), a missing stream stops the four instead of ramping its ensemble down, one inverse FFT per chain instead of a shared one, no interpolation from 12.288 MS/s to a converter rate and no oscillator there, no correction of the sine table (its spurs are those of 12 bits of phase), no crest factor reduction. The arithmetic of an output sample is done in one clock: a device would need it pipelined, and no resource or timing figure exists. It is not wired to the transmit guard, the emission gate or an output block. The receiver of the check has no synchronisation and sees no noise or channel.
 
 ## Output blocks
 

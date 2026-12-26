@@ -10,6 +10,7 @@
 #include <string>
 
 #include "dab_chain_model.hpp"
+#include "dab_combine_model.hpp"
 #include "dab_eti_model.hpp"
 #include "dab_scenario.hpp"
 #include "output_model.hpp"
@@ -248,6 +249,53 @@ void sum_vectors(const std::string& dir) {
     require(clipped > 100 && sounding > 1000, "sum: the cases are not exercised");
 }
 
+// The four ensembles side by side: one line per output sample, with the controls, a sample of every channel (taken on
+// the outputs that are a multiple of six) and, expected, the output and the two counters of saturations. The first
+// kCombineSingle samples are sent one by one with changing controls; the rest back to back with constant ones.
+void combine_vectors(const std::string& dir) {
+    constexpr unsigned kCombineSamples = 6000, kCombineSingle = 3600;
+    File in(dir, "combine_in.hex"), expected(dir, "combine_exp.hex");
+    dab::Random random;
+    random.state = 4242;
+    combine::Combine model;
+    combine::Controls c;
+    const long long offsets[4] = {-2568000, -856000, 856000, 2568000};
+    for (std::size_t n = 0; n < 4; ++n) c.phase_inc[n] = combine::phase_word(offsets[n]);
+    std::array<std::int16_t, 4> i{}, q{};
+    unsigned sounding = 0, muted_after_cut = 0;
+    for (unsigned t = 0; t < kCombineSamples; ++t) {
+        const bool loud = t >= 1200 && t < 1800;  // full-scale steps: the filter overshoots and the sum saturates
+        if (model.first()) {
+            for (std::size_t n = 0; n < 4; ++n) {
+                const int step = ((t / 24 + n) % 2) ? 32767 : -32767;
+                i[n] = static_cast<std::int16_t>(loud ? step : static_cast<int>(random.next() % 16001) - 8000);
+                q[n] = static_cast<std::int16_t>(loud ? step : static_cast<int>(random.next() % 16001) - 8000);
+            }
+            c.enable = t < 1800 ? 0xFU : t < 2100 ? 0x5U : t < 2400 ? 0x0U : t < 3300 ? 0xAU : 0xFU;
+        }
+        for (std::size_t n = 0; n < 4; ++n) c.gain[n] = loud ? 131072U : (t >= kCombineSingle ? 60000U : random.next() % 60000U);
+        c.sum_gain = t < 2700 || t >= kCombineSingle ? 131072U : 50000U;
+        // Low out of reset, then up; dropped once; a safety cut with the order still high, then a new order.
+        c.run = (t >= 6 && t < 2900) || (t >= 2950 && t < 3100) || t >= 3150;
+        c.safe = !(t >= 3000 && t < 3006);
+        model.next(c, i, q);
+        Word w;
+        w.add(c.safe, 1).add(c.run, 1).add(c.enable, 4).add(c.sum_gain, 18);
+        for (std::size_t n = 4; n > 0; --n) w.add(c.gain[n - 1], 18);
+        for (std::size_t n = 4; n > 0; --n) w.add(c.phase_inc[n - 1], 48);
+        for (std::size_t n = 4; n > 0; --n) w.add(static_cast<std::uint16_t>(i[n - 1]), 16);
+        for (std::size_t n = 4; n > 0; --n) w.add(static_cast<std::uint16_t>(q[n - 1]), 16);
+        w.line(in.f);
+        Word().add(static_cast<std::uint16_t>(model.sum.i), 16).add(static_cast<std::uint16_t>(model.sum.q), 16)
+            .add(model.clipped, 16).add(model.limited, 16).line(expected.f);
+        sounding += model.sum.i != 0;
+        if (t < 6 || (t >= 3000 && t < 3150)) muted_after_cut += model.sum.i == 0 && model.sum.q == 0;
+        if (t >= 2106 && t < 2400 && t >= 2100 + 96) require(model.sum.i == 0 && model.sum.q == 0, "combine: all off is silent");
+    }
+    require(sounding > 2500 && muted_after_cut == 156, "combine: the cases are not exercised");
+    require(model.clipped > 20 && model.limited > 20, "combine: no saturation in the cases");
+}
+
 void jesd_vectors(const std::string& dir) {
     File ilas(dir, "jesd_ilas.hex"), samples(dir, "jesd_samples.hex"), data(dir, "jesd_data.hex");
     auto line = [](std::FILE* f, const out::LinkWord& w) {
@@ -287,6 +335,7 @@ int main(int argc, char** argv) {
     chain_vectors(dir);
     eti_vectors(dir);
     sum_vectors(dir);
+    combine_vectors(dir);
     jesd_vectors(dir);
     std::puts("MODEL=PASS");
     return 0;

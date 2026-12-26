@@ -6,6 +6,8 @@
 """Checks of the host models themselves, so that the testbenches compare with something that is right."""
 from __future__ import annotations
 
+import cmath
+import math
 import sys
 import unittest
 from pathlib import Path
@@ -15,13 +17,14 @@ ROOT = HERE.parent.parent
 sys.path.insert(0, str(HERE))
 
 import dab_model  # noqa: E402
+import dab_mux4_model  # noqa: E402
 import dab_uep  # noqa: E402
 import fm_model  # noqa: E402
 
 
 class Tables(unittest.TestCase):
     def test_committed_tables_are_the_generated_ones(self) -> None:
-        for name, make in {**fm_model.TABLES, **dab_model.TABLES, **dab_uep.TABLES}.items():
+        for name, make in {**fm_model.TABLES, **dab_model.TABLES, **dab_uep.TABLES, **dab_mux4_model.TABLES}.items():
             with self.subTest(name):
                 self.assertEqual((ROOT / name).read_text(encoding="ascii"), make())
 
@@ -73,6 +76,42 @@ class Dab(unittest.TestCase):
         got, error = dab_model.demodulate(frame)
         self.assertEqual(got, data)
         self.assertLess(error, 1e-9)
+
+
+class FourEnsembles(unittest.TestCase):
+    def test_the_filter_is_flat_and_stops_the_images(self) -> None:
+        for frequency in range(0, 768_001, 12_000):
+            self.assertLess(abs(20 * math.log10(dab_mux4_model.response(frequency))), 0.05, frequency)
+        for frequency in range(1_280_000, 6_144_001, 8_000):
+            self.assertLess(20 * math.log10(dab_mux4_model.response(frequency) + 1e-30), -60, frequency)
+
+    def test_four_ensembles_are_read_out_of_one_stream(self) -> None:
+        """Floating point, with the filter of the logic: a phase reference and one data symbol per ensemble."""
+        coefficients = dab_mux4_model.coefficients()
+        data = [dab_model.stimulus(seed)[:1] for seed in (11, 12, 13, 14)]
+        composite = [0j] * (dab_mux4_model.FACTOR * (dab_model.NULL + 2 * dab_model.SYMBOL))
+        for symbols, offset in zip(data, dab_mux4_model.OFFSETS, strict=True):
+            frame = [0j] * dab_model.NULL
+            for z in dab_model.carriers(symbols):
+                bins = [0j] * dab_model.USEFUL
+                for k, value in z.items():
+                    bins[k % dab_model.USEFUL] = value
+                useful = dab_model._transform(bins, +1)
+                frame += useful[-dab_model.GUARD:] + useful
+            turns = [cmath.exp(2j * math.pi * n / 12_288) for n in range(12_288)]
+            for n in range(len(composite)):
+                m, k = divmod(n, dab_mux4_model.FACTOR)
+                value = sum(frame[m - t] * coefficients[t * dab_mux4_model.FACTOR + k]
+                            for t in range(min(dab_mux4_model.PHASE_TAPS, m + 1)))
+                composite[n] += value / 65536 * turns[offset // 1000 * n % 12_288]
+        spectra = [dab_mux4_model.Symbol(composite, dab_mux4_model.symbol_start(0, s)) for s in (0, 1)]
+        for symbols, offset in zip(data, dab_mux4_model.OFFSETS, strict=True):
+            got, error = dab_model.differential([symbol.ensemble(offset) for symbol in spectra])
+            self.assertEqual(got, symbols)
+            self.assertLess(error, 0.01)
+        leak, ripple = dab_mux4_model.spectrum_figures(composite, dab_mux4_model.symbol_start(0, 1))
+        self.assertLess(leak, -55)
+        self.assertLess(ripple, 0.1)
 
 
 if __name__ == "__main__":

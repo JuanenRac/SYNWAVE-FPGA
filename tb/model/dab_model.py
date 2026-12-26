@@ -106,11 +106,16 @@ def reference_frame(data: list[list[int]]) -> list[complex]:
 
 def demodulate(frame: list[complex]) -> tuple[list[list[int]], float]:
     """The bit pairs a receiver reads from a frame, and the RMS error of the differential constellation (0..1)."""
-    order = interleaver()
     spectra = []
     for symbol in range(SYMBOLS):
         start = NULL + symbol * SYMBOL + GUARD
         spectra.append(_transform(frame[start:start + USEFUL], -1))
+    return differential(spectra)
+
+
+def differential(spectra: list[list[complex]]) -> tuple[list[list[int]], float]:
+    """The same from the carriers of every symbol, indexed by k modulo 2048."""
+    order = interleaver()
     data, error, count = [], 0.0, 0
     for before, after in zip(spectra, spectra[1:], strict=False):
         pairs = []
