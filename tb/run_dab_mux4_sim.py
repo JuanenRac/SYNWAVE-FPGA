@@ -16,11 +16,18 @@ the four ETI(NI) streams into one I/Q stream at 12.288 MS/s, and then:
    and the sub-channels of 5 CIFs have to be the bytes sent, and SYNWAVE-TOOLS has to read the stream without errors;
 4. the power outside the four blocks has to stay under -50 dB of the power inside them.
 
+The words of the bus (rtl/synwave_dab_out.sv) carry the correction of an invented imperfection of the analog modulator: they
+have to be the integer model of the correction applied to the composite, and checks 3 and 4 are made on what a model of
+that modulator radiates from them. Without the correction, the images have to be seen to spoil the ensembles. A second, short
+run has one bad ETI(NI) frame in one ensemble: the I/Q of the other three has to stay the same, byte for byte.
+
 Everything it writes goes to build/dab4/. It is a simulation: it drives no hardware and says nothing about radio reception.
 """
 from __future__ import annotations
 
 import argparse
+import array
+import math
 import sys
 from pathlib import Path
 
@@ -32,6 +39,7 @@ import dab_end_to_end  # noqa: E402
 import dab_model  # noqa: E402
 import dab_mux4_model  # noqa: E402
 import dab_receive  # noqa: E402
+import iq_cal_model  # noqa: E402
 from run_dab_sim import CHAIN, CXX, tool  # noqa: E402
 
 WORK = ROOT / "build" / "dab4"
@@ -46,6 +54,12 @@ ENSEMBLES = (
     ("4FF3", "SYNWAVE West", "West", ((10, 80, "level = 3"), (13, 56, "level = 3"),
                                       (30, 64, "protection = eep-b\nlevel = 1"), (63, 96, "protection = uep\nlevel = 3"))),
 )
+
+
+# Invented: 0.8 dB of gain and 6 degrees of phase between I and Q, and offsets that leak the carrier.
+MODULATOR = iq_cal_model.Modulator(gain=1.1, phase=math.radians(6), offset_i=300, offset_q=-220)
+FRAME_BYTES = 6144
+FAULTY, BAD_FRAME = 2, 2                                    # ensemble and ETI frame of the run with a fault
 
 
 def services(number: int, word: str) -> dict[int, str]:
@@ -75,8 +89,41 @@ def require(good: bool, what: str) -> None:
         raise SystemExit(f"DAB_MUX4_SIM=FAIL {what}")
 
 
-def receive_all(tools: Path) -> None:
-    composite = dab_receive.read_cs16(WORK / "composite.cs16")
+def words_of(path: Path) -> array.array:
+    words = array.array("h")
+    words.frombytes(path.read_bytes())
+    if sys.byteorder == "big":
+        words.byteswap()
+    return words
+
+
+def check_bus() -> list[complex]:
+    """The words of the bus are the model of the correction applied to the composite; returns what the modulator radiates."""
+    composite, bus = words_of(WORK / "composite.cs16"), words_of(WORK / "eco.cs16")
+    require(len(bus) == len(composite), "the bus does not carry every sample")
+    model = iq_cal_model.Correction()
+    model.load(True, MODULATOR.correction())
+    for n in range(0, len(composite), 2):
+        if model.apply(composite[n], composite[n + 1]) != (bus[n], bus[n + 1]):
+            raise SystemExit(f"DAB_MUX4_SIM=FAIL bus word {n // 2} is not the corrected composite")
+    require(model.clipped == 0, "the correction saturates")
+    print("bus: every word is the integer model of the correction applied to the composite", flush=True)
+
+    # The images of a modulator that is not corrected fall on the ensemble at the opposite offset.
+    end = dab_mux4_model.symbol_start(0, 1) + dab_mux4_model.FACTOR * dab_model.USEFUL
+    errors = []
+    for words in (composite, bus):
+        radiated = MODULATOR.radiate(zip(words[0:2 * end:2], words[1:2 * end:2], strict=True))
+        symbols = [dab_mux4_model.Symbol(radiated, dab_mux4_model.symbol_start(0, number)) for number in (0, 1)]
+        errors.append([dab_model.differential([s.ensemble(offset) for s in symbols])[1] for offset in dab_mux4_model.OFFSETS])
+    for number, (without, with_it) in enumerate(zip(*errors, strict=True)):
+        print(f"ensemble {number} after the modulator: constellation {100 * without:.2f} % RMS without the correction, "
+              f"{100 * with_it:.2f} % with it", flush=True)
+        require(without > 0.04 and without > 2 * with_it, f"ensemble {number}: the invented imperfection is not seen")
+    return MODULATOR.radiate(zip(bus[0::2], bus[1::2], strict=True))
+
+
+def receive_all(tools: Path, composite: list[complex]) -> None:
     require(len(composite) == 5 * dab_mux4_model.FACTOR * dab_model.FRAME, "not five transmission frames of composite")
     spectra = [[] for _ in ENSEMBLES]                       # per ensemble, per frame, per symbol
     for frame in range(5):
@@ -101,6 +148,26 @@ def receive_all(tools: Path) -> None:
         require(ripple < 0.25, "carriers of unequal level")
 
 
+def fault_run(simulation: str, plusargs: list[str]) -> None:
+    """One transmission frame with a bad ETI(NI) frame in one ensemble: the other three must not notice."""
+    work = WORK / "fault"
+    work.mkdir(exist_ok=True)
+    arguments = [a for a in plusargs if not a.startswith("+bytes")] + ["+frames=1", f"+fault={FAULTY}"]
+    for number in range(len(ENSEMBLES)):
+        data = bytearray((WORK / f"e{number}" / "mux.eti").read_bytes()[:4 * FRAME_BYTES])
+        if number == FAULTY:
+            data[BAD_FRAME * FRAME_BYTES + 200] ^= 0x01            # in the main stream: its CRC fails
+        (work / f"mux{number}.hex").write_text("".join(f"{byte:02x}\n" for byte in data), encoding="ascii")
+        arguments.append(f"+bytes{number}={len(data)}")
+    require("PASS synwave_dab_mux4_tb" in tool("vvp", "-N", simulation, "+dir=build/dab4/fault", *arguments, limit=2400),
+            "the testbench with a fault did not finish")
+    for number in range(len(ENSEMBLES)):
+        got = (work / f"ch{number}.cs16").read_bytes()
+        same = got == (WORK / f"ch{number}.cs16").read_bytes()[:len(got)]
+        require(len(got) == 4 * dab_model.FRAME and same == (number != FAULTY), f"fault run: ensemble {number}")
+    print(f"a bad ETI frame in ensemble {FAULTY}: counted, and the other three are the same byte for byte", flush=True)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--mux", type=Path, required=True, help="checkout of SYNWAVE-MUX")
@@ -110,8 +177,12 @@ def main() -> int:
     WORK.mkdir(parents=True, exist_ok=True)
 
     plusargs = multiplexes(mux)
+    correction = MODULATOR.correction()
+    plusargs += [f"+gi={correction.gain_i}", f"+gq={correction.gain_q}", f"+cross={correction.cross}",
+                 f"+dci={correction.dc_i}", f"+dcq={correction.dc_q}"]
     out = "build/dab4/synwave_dab_mux4.vvp"
-    modules = ("synwave_dab_eti", "synwave_dab_eti_tx", *CHAIN, "synwave_carrier_sum", "synwave_dab_combine", "synwave_dab_mux4")
+    modules = ("synwave_dab_eti", "synwave_dab_eti_tx", *CHAIN, "synwave_carrier_sum", "synwave_dab_combine", "synwave_dab_mux4",
+               "synwave_iq_correct", "synwave_eco_out", "synwave_prbs_gen", "synwave_prbs_check", "synwave_dab_out")
     tool("iverilog", "-g2012", "-Wall", "-o", out, *[f"rtl/{module}.sv" for module in modules], "tb/synwave_dab_mux4_tb.sv")
     require("PASS synwave_dab_mux4_tb" in tool("vvp", "-N", out, "+dir=build/dab4", *plusargs, limit=5400),
             "the testbench did not finish")
@@ -125,7 +196,8 @@ def main() -> int:
         error = dab_end_to_end.likeness(WORK / f"ch{number}.cs16", WORK / f"e{number}" / "mux.cf32")
         print(f"ensemble {number}: I/Q of its chain against the modulator of SYNWAVE-MUX {100 * error:.3f} % RMS", flush=True)
         require(error < 0.01, f"ensemble {number}: the I/Q is not the one of the multiplexer")
-    receive_all(tools)
+    receive_all(tools, check_bus())
+    fault_run(out, plusargs)
     print("DAB_MUX4_SIM=PASS (simulation)")
     return 0
 

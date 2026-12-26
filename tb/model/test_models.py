@@ -20,6 +20,7 @@ import dab_model  # noqa: E402
 import dab_mux4_model  # noqa: E402
 import dab_uep  # noqa: E402
 import fm_model  # noqa: E402
+import iq_cal_model  # noqa: E402
 
 
 class Tables(unittest.TestCase):
@@ -112,6 +113,33 @@ class FourEnsembles(unittest.TestCase):
         leak, ripple = dab_mux4_model.spectrum_figures(composite, dab_mux4_model.symbol_start(0, 1))
         self.assertLess(leak, -55)
         self.assertLess(ripple, 0.1)
+
+
+class IqCorrection(unittest.TestCase):
+    modulator = iq_cal_model.Modulator(gain=1.06, phase=math.radians(4), offset_i=200, offset_q=-150)
+    tone = [(round(16000 * math.cos(2 * math.pi * 200 * n / 4096)), round(16000 * math.sin(2 * math.pi * 200 * n / 4096)))
+            for n in range(4096)]
+
+    def test_the_set_of_a_known_modulator_removes_its_image_and_carrier(self) -> None:
+        image, carrier = iq_cal_model.tone_figures(self.modulator.radiate(self.tone), 200)
+        self.assertGreater(image, -30)
+        self.assertGreater(carrier, -40)
+        correction = iq_cal_model.Correction()
+        correction.load(True, self.modulator.correction())
+        image, carrier = iq_cal_model.tone_figures(self.modulator.radiate(correction.apply(i, q) for i, q in self.tone), 200)
+        self.assertLess(image, -70)
+        self.assertLess(carrier, -70)
+        self.assertEqual(correction.clipped, 0)
+
+    def test_off_it_changes_nothing_and_a_set_out_of_the_window_is_refused(self) -> None:
+        correction = iq_cal_model.Correction()
+        self.assertEqual(correction.apply(-32768, 32767), (-32768, 32767))
+        correction.load(True, self.modulator.correction())
+        kept = correction.set
+        correction.load(True, iq_cal_model.Coefficients(dc_i=5000))
+        self.assertEqual((correction.refused, correction.set, correction.active), (1, kept, True))
+        correction.load(False, iq_cal_model.Coefficients(dc_i=5000))
+        self.assertEqual((correction.active, correction.apply(1, 2)), (False, (1, 2)))
 
 
 if __name__ == "__main__":
