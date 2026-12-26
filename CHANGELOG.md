@@ -4,6 +4,14 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- Correction of an analog I/Q modulator in simulation (`rtl/synwave_iq_correct.sv`): gains, a cross term and two offsets, taken together, refused when out of their window, off after reset. Compared clock by clock with its integer model.
+- Self-test pattern in simulation: PRBS7 and PRBS15 generator (`rtl/synwave_prbs_gen.sv`) and a checker that locks by itself and counts each wrong bit once (`rtl/synwave_prbs_check.sv`). It can reach the bus only while the output is silent.
+- The four DAB ensembles joined up to the words of the parallel bus (`rtl/synwave_dab_out.sv`), in simulation. The run from ETI(NI) goes through it: with an invented imperfection of the modulator, the correction brings the four ensembles back to the bytes sent; one bad ETI(NI) frame in one ensemble leaves the other three unchanged.
+
+Not synthesised and not tried on a board. The stream is at 12.288 MS/s; the interpolation to the rate of a converter is not made.
+
 - README files (eight languages): four DAB ensembles in one I/Q stream (simulation) and the number of tests.
 
 ## [0.0.6] - Level ramp and rescue image with frames

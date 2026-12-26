@@ -45,7 +45,7 @@ CERN-OHL-S-2.0 - see LICENSE
 | Tecnología | SystemVerilog |
 | Destino | FPGA de la clase Artix-7 |
 | Licencia | CERN-OHL-S-2.0 |
-| Pruebas | 36 (`iverilog`, `unittest`) |
+| Pruebas | 40 (`iverilog`, `unittest`) |
 
 ## 📡 Qué es
 
@@ -67,7 +67,7 @@ La cadena FM/MPX de este diseño FPGA es solo un banco de referencia, en simulac
 
 ## 🔧 Qué hay hoy
 
-Todo es SystemVerilog comprobado solo en simulación: nada está sintetizado ni temporizado, no hay pines ni extremo PCIe. El camino de seguridad está unido: la puerta de emisión reúne la protección de transmisión (apagada tras el reinicio), el tope de nivel, el fallo enclavado, la vigilancia del latido del equipo y del reloj de muestras y la suma de portadoras, y el diseño unido la junta con los registros de control, los buzones de tramas, el lector DMA y el respaldo de funcionamiento sin referencia. Un motor de mensajes responde a las tramas del equipo: sesión, estado, tope de nivel y, solo si se activa (apagado de fábrica), armar, emitir, cambiar el nivel y borrar un fallo. Sin permiso para emitir, o por encima del tope, las muestras son cero. También simulados, fuera del camino de la señal: una cadena FM como banco de referencia, una cadena DAB modo I de ETI(NI) o bytes a I/Q, una liberación de tramas para redes de frecuencia única, las dos variantes de salida y una imagen de rescate. Además, cuatro conjuntos DAB pueden reunirse en un solo flujo I/Q a 12,288 MS/s, comprobado en simulación contra el ETI enviado.
+Todo es SystemVerilog comprobado solo en simulación: nada está sintetizado ni temporizado, no hay pines ni extremo PCIe. El camino de seguridad está unido: la puerta de emisión reúne la protección de transmisión (apagada tras el reinicio), el tope de nivel, el fallo enclavado, la vigilancia del latido del equipo y del reloj de muestras y la suma de portadoras, y el diseño unido la junta con los registros de control, los buzones de tramas, el lector DMA y el respaldo de funcionamiento sin referencia. Un motor de mensajes responde a las tramas del equipo: sesión, estado, tope de nivel y, solo si se activa (apagado de fábrica), armar, emitir, cambiar el nivel y borrar un fallo. Sin permiso para emitir, o por encima del tope, las muestras son cero. También simulados, fuera del camino de la señal: una cadena FM como banco de referencia, una cadena DAB modo I de ETI(NI) o bytes a I/Q, una liberación de tramas para redes de frecuencia única, las dos variantes de salida y una imagen de rescate. Además, cuatro conjuntos DAB pueden reunirse en un solo flujo I/Q a 12,288 MS/s, comprobado en simulación contra el ETI enviado. También en simulación: los cuatro conjuntos hasta las palabras del bus paralelo, con una corrección del modulador I/Q analógico (apagada tras el reinicio) y un patrón PRBS de autocomprobación que solo puede salir con la salida en silencio.
 
 ## 📊 Estado del proyecto
 

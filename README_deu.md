@@ -45,7 +45,7 @@ CERN-OHL-S-2.0 - see LICENSE
 | Technik | SystemVerilog |
 | Ziel | FPGA der Artix-7-Klasse |
 | Lizenz | CERN-OHL-S-2.0 |
-| Tests | 36 (`iverilog`, `unittest`) |
+| Tests | 40 (`iverilog`, `unittest`) |
 
 ## 📡 Worum es geht
 
@@ -67,7 +67,7 @@ Die FM/MPX-Kette dieses FPGA-Designs ist nur ein Referenzprüfstand in der Simul
 
 ## 🔧 Was heute vorhanden ist
 
-Alles ist SystemVerilog, nur in der Simulation geprüft: nichts ist synthetisiert oder zeitlich analysiert, es gibt keine Pins und keinen PCIe-Endpunkt. Der Sicherheitspfad ist verbunden: Das Sendetor vereint die Sendesperre (nach dem Reset aus), die Pegelobergrenze, den verriegelten Fehler, die Überwachung des Lebenszeichens und des Abtasttakts und die Trägersumme; das Gesamtdesign verbindet es mit den Steuerregistern, den Rahmen-Postfächern, dem DMA-Leser und der Holdover-Absicherung. Eine Nachrichtenmaschine beantwortet die Rahmen des Hosts: Sitzung, Status, Pegelobergrenze und, nur wenn eingeschaltet (ab Werk aus), Scharfschalten, Senden, Pegeländerung und Fehlerquittierung. Ohne Sendefreigabe oder oberhalb der Obergrenze sind die Abtastwerte null. Ebenfalls simuliert, außerhalb des Signalwegs: eine FM-Kette als Referenzprüfstand, eine DAB-Modus-I-Kette von ETI(NI) oder Bytes zu I/Q, eine Rahmenfreigabe für Gleichwellennetze, die beiden Ausgangsvarianten und ein Rettungsabbild. Außerdem lassen sich vier DAB-Ensembles in einem einzigen I/Q-Strom mit 12,288 MS/s nebeneinanderlegen, in der Simulation gegen das gesendete ETI geprüft.
+Alles ist SystemVerilog, nur in der Simulation geprüft: nichts ist synthetisiert oder zeitlich analysiert, es gibt keine Pins und keinen PCIe-Endpunkt. Der Sicherheitspfad ist verbunden: Das Sendetor vereint die Sendesperre (nach dem Reset aus), die Pegelobergrenze, den verriegelten Fehler, die Überwachung des Lebenszeichens und des Abtasttakts und die Trägersumme; das Gesamtdesign verbindet es mit den Steuerregistern, den Rahmen-Postfächern, dem DMA-Leser und der Holdover-Absicherung. Eine Nachrichtenmaschine beantwortet die Rahmen des Hosts: Sitzung, Status, Pegelobergrenze und, nur wenn eingeschaltet (ab Werk aus), Scharfschalten, Senden, Pegeländerung und Fehlerquittierung. Ohne Sendefreigabe oder oberhalb der Obergrenze sind die Abtastwerte null. Ebenfalls simuliert, außerhalb des Signalwegs: eine FM-Kette als Referenzprüfstand, eine DAB-Modus-I-Kette von ETI(NI) oder Bytes zu I/Q, eine Rahmenfreigabe für Gleichwellennetze, die beiden Ausgangsvarianten und ein Rettungsabbild. Außerdem lassen sich vier DAB-Ensembles in einem einzigen I/Q-Strom mit 12,288 MS/s nebeneinanderlegen, in der Simulation gegen das gesendete ETI geprüft. Ebenfalls simuliert: die vier Ensembles bis zu den Wörtern des parallelen Busses, mit einer Korrektur des analogen I/Q-Modulators (nach dem Reset aus) und einem PRBS-Selbsttestmuster, das nur bei stummem Ausgang erscheinen kann.
 
 ## 📊 Projektstatus
 

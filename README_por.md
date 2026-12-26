@@ -45,7 +45,7 @@ CERN-OHL-S-2.0 - see LICENSE
 | Tecnologia | SystemVerilog |
 | Destino | FPGA da classe Artix-7 |
 | Licença | CERN-OHL-S-2.0 |
-| Testes | 36 (`iverilog`, `unittest`) |
+| Testes | 40 (`iverilog`, `unittest`) |
 
 ## 📡 O que é
 
@@ -67,7 +67,7 @@ A cadeia FM/MPX deste desenho FPGA é apenas um banco de referência, em simula�
 
 ## 🔧 O que existe hoje
 
-É tudo SystemVerilog verificado apenas em simulação: nada está sintetizado nem temporizado, não há pinos nem terminal PCIe. O caminho de segurança está ligado: a porta de emissão reúne a proteção de emissão (desligada após o reinício), o limite de nível, a falha retida, a vigilância do sinal de vida e do relógio de amostras e a soma de portadoras, e o desenho completo junta-a aos registos de controlo, às caixas de tramas, ao leitor DMA e à salvaguarda de funcionamento sem referência. Um motor de mensagens responde às tramas do anfitrião: sessão, estado, limite de nível e, apenas quando ativado (desligado de fábrica), armar, emitir, mudar o nível e limpar uma falha. Sem permissão para emitir, ou acima do limite, as amostras são zero. Também simulados, fora do caminho do sinal: uma cadeia FM como banco de referência, uma cadeia DAB modo I de ETI(NI) ou bytes até I/Q, uma libertação de tramas para redes de frequência única, as duas variantes de saída e uma imagem de recuperação. Além disso, quatro conjuntos DAB podem ser colocados lado a lado num único fluxo I/Q a 12,288 MS/s, verificado em simulação face ao ETI enviado.
+É tudo SystemVerilog verificado apenas em simulação: nada está sintetizado nem temporizado, não há pinos nem terminal PCIe. O caminho de segurança está ligado: a porta de emissão reúne a proteção de emissão (desligada após o reinício), o limite de nível, a falha retida, a vigilância do sinal de vida e do relógio de amostras e a soma de portadoras, e o desenho completo junta-a aos registos de controlo, às caixas de tramas, ao leitor DMA e à salvaguarda de funcionamento sem referência. Um motor de mensagens responde às tramas do anfitrião: sessão, estado, limite de nível e, apenas quando ativado (desligado de fábrica), armar, emitir, mudar o nível e limpar uma falha. Sem permissão para emitir, ou acima do limite, as amostras são zero. Também simulados, fora do caminho do sinal: uma cadeia FM como banco de referência, uma cadeia DAB modo I de ETI(NI) ou bytes até I/Q, uma libertação de tramas para redes de frequência única, as duas variantes de saída e uma imagem de recuperação. Além disso, quatro conjuntos DAB podem ser colocados lado a lado num único fluxo I/Q a 12,288 MS/s, verificado em simulação face ao ETI enviado. Também em simulação: os quatro conjuntos até às palavras do barramento paralelo, com uma correção do modulador I/Q analógico (desligada após o reinício) e um padrão PRBS de autoteste que só pode aparecer com a saída em silêncio.
 
 ## 📊 Estado do projeto
 
