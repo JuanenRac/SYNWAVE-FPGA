@@ -148,7 +148,7 @@ Not in the logic: configuration (`CONFIG_STAGE`, `COMMIT`, `ABORT`) and `REGISTE
 | `LEVEL_SET_REQUEST` | While armed or on air, one gain (channel 255 = the sum), never above what was committed nor above the ceiling. `ramp_ms` is range checked; the sum moves at the ramp of the design, not in that time | `LEVEL_SET_REPLY` |
 | `FAULT_CLEAR_REQUEST` | Acknowledges the mute check and clears the latch if the request cites every latched fault and the last event; never arms | `FAULT_CLEAR_REPLY` |
 
-A frame before a session, with another boot identifier, or with a jump of the sequence (until the state is read, for arm and activate) is refused with a `NACK`; an old or repeated sequence is ignored. The same order again with its transaction gets the same reply and is not carried out twice; another order with it is `TXN_CONFLICT`. A reply that finds the outbound mailbox full waits, and is dropped and counted when the next frame comes.
+A frame before a session, with another boot identifier, or with a jump of the sequence (until the state is read, for arm and activate) is refused with a `NACK`; an old or repeated sequence is ignored. `ENGINE_DISARM` does not move the sequence, so the next arm after it needs the state read first. The same order again with its transaction gets the same reply and is not carried out twice; another order with it is `TXN_CONFLICT`. A reply that finds the outbound mailbox full waits, and is dropped and counted when the next frame comes.
 
 ## Rescue image
 

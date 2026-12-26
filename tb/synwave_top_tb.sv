@@ -641,6 +641,10 @@ module synwave_top_tb;
         dark("DISARM");
         check(!armed_state, "disarmed by the frame");
 
+        // DISARM does not move the sequence: the next arm needs the state read first.
+        order(MSG_GET_STATUS, 0, 0, 0, 0, 0, 0, MSG_STATUS_REPLY, RESULT_OK);
+        check(answer[15] == 32'd3, "status: disarmed again");
+
         // An arm that is not activated in time is given up.
         order(MSG_ENGINE_ARM_REQUEST, 16, 2, 32'd5, 0, 0, 0, MSG_ENGINE_ARM_REPLY, RESULT_OK);
         cycles(2000);
