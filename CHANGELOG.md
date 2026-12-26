@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.0.5] - Message engine and level ceiling in simulation
+
 ### Added
 
 - Message engine of the host link (`rtl/synwave_msg_engine.sv`): `HELLO_ACK`, `STATUS_REPLY` and `NACK` replies, with the rules of session, boot, sequence and repeated transaction. A reply that is not read is dropped when the next frame comes.
