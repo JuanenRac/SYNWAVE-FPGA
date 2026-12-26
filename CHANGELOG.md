@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ### Added
 
+- Four DAB mode I ensembles in one I/Q stream, in simulation: `rtl/synwave_dab_mux4.sv` takes four ETI(NI) streams through four chains, `rtl/synwave_dab_combine.sv` interpolates each by 6 to 12.288 MS/s, moves it to its frequency with its own oscillator and adds them with the gains, ramp and mute of the sum of carriers. A channel can be switched off; nothing comes out out of reset. Not synthesised or timed, without pins, not joined to the transmit guard or to a converter output.
+- Check of that stream against the ETI sent (`tb/run_dab_mux4_sim.py`): the composite is byte for byte the integer model, each chain is within 1 % RMS of the modulator of SYNWAVE-MUX, the four ensembles read out of the composite give the FIC and sub-channel bytes sent, and the power outside the four blocks stays under -50 dB. A testbench of the combiner with fixed seed covers late and switched-off channels, the mute, the ramp and saturation.
 - A level order now takes the time it asks for: the sum or one channel moves in a straight line over `ramp_ms` (`rtl/synwave_gain_ramp.sv`), on air only, in simulation. While it moves, the ceiling check counts the larger of the present and new values, and a silent detector is not judged.
 - Rescue image in simulation: it now takes frames. A session can be opened, the state is told as `DISCOVERY` and a disarm is acknowledged; every configuration, arming and level frame is answered `NOT_READY`.
 

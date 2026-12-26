@@ -54,3 +54,37 @@ jobs:
           sudo apt-get install --yes iverilog
       - name: Run the bench
         run: python tb/run_dab_sim.py --mux build/mux --tools build/tools
+
+  dab-mux4-sim:
+    name: Four DAB ensembles in one I/Q stream
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check out the reference model of SYNWAVE-MUX
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: JuanenRac/SYNWAVE-MUX
+          ref: f1a9123f0579d3e0cfbb6e3dc474839a50796567 # main
+          path: build/mux
+          persist-credentials: false
+      - name: Check out the stream analyzer of SYNWAVE-TOOLS
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: JuanenRac/SYNWAVE-TOOLS
+          ref: 5bf827809a01367dc61cb85b63b9f758656f6bca # main
+          path: build/tools
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Install the simulator
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes iverilog
+      - name: Run the bench
+        run: python tb/run_dab_mux4_sim.py --mux build/mux --tools build/tools

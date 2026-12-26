@@ -24,20 +24,22 @@ SUBCHANNELS = ((1, 64, "level = 3"), (2, 32, "level = 1"), (5, 96, "protection =
 SERVICES = {0x4001: "Radio One", 0x4002: "Radio Two", 0x4003: "Radio Three", 0x4004: "Radio Four"}
 
 
-def write_configuration(work: Path) -> Path:
+def write_configuration(work: Path, *, seed: int = 5150, ident_of_ensemble: str = "4FFF", label_of_ensemble: str = "SYNWAVE Lab",
+                        subchannels=SUBCHANNELS, services=None) -> Path:
     """The files of synwave-muxd in `work`; returns its settings file."""
-    source = random.Random(5150)
-    ensemble = "[ensemble]\nid = 4FFF\nlabel = SYNWAVE Lab\nshort_label = SYNWAVE\nalarm = off\n"
+    services = SERVICES if services is None else services
+    source = random.Random(seed)
+    ensemble = f"[ensemble]\nid = {ident_of_ensemble}\nlabel = {label_of_ensemble}\nshort_label = SYNWAVE\nalarm = off\n"
     settings = "multiplex_file = mux.cfg\neti_file = mux.eti\niq_file = mux.cf32\niq_format = cf32\npace = fast\n"
     settings += f"max_frames = {FRAMES}\ntime_stamps = off\n"
-    for ident, rate, protection in SUBCHANNELS:
+    for ident, rate, protection in subchannels:
         ensemble += f"\n[subchannel {ident}]\nbitrate_kbps = {rate}\n{protection}\n"
         (work / f"input{ident}.bin").write_bytes(source.randbytes(rate * 3 * FRAMES))
         settings += f"input.{ident} = file:input{ident}.bin\n"
-    for number, (service, label) in enumerate(SERVICES.items()):
+    for number, (service, label) in enumerate(services.items()):
         ensemble += f"\n[service {service:X}]\nlabel = {label}\nshort_label = {label.split()[1]}\n"
-        kind = "dab" if "uep" in SUBCHANNELS[number][2] else "dab+"      # DAB audio is the one with unequal protection
-        ensemble += f"component = {SUBCHANNELS[number][0]} {kind}\n"
+        kind = "dab" if "uep" in subchannels[number][2] else "dab+"      # DAB audio is the one with unequal protection
+        ensemble += f"component = {subchannels[number][0]} {kind}\n"
     (work / "mux.cfg").write_text(ensemble, encoding="ascii")
     (work / "muxd.conf").write_text(settings, encoding="ascii")
     for stale in ("mux.eti", "mux.cf32"):
@@ -60,6 +62,19 @@ def likeness(capture: Path, reference: Path) -> float:
 
 
 def check(work: Path, tools: Path) -> None:
+    heard = dab_receive.receive(dab_receive.read_cs16(work / "mux.cs16"))
+    compare(work, tools, heard)
+    error = likeness(work / "mux.cs16", work / "mux.cf32")
+    print(f"I/Q of the logic against the modulator of SYNWAVE-MUX: {100 * error:.3f} % RMS; "
+          f"constellation of the receiver: {100 * heard.worst_error:.3f} % RMS")
+    if error >= 0.01:
+        raise SystemExit("DAB_SIM=FAIL end to end: the I/Q is not the one of the multiplexer")
+    print(f"END_TO_END=PASS {len(heard.cifs)} CIFs and {len(heard.fics)} FICs equal to the ETI sent (simulation)")
+
+
+def compare(work: Path, tools: Path, heard, subchannels=SUBCHANNELS, services=None) -> None:
+    """What a receiver read against the ETI(NI) the multiplexer wrote in `work`, and SYNWAVE-TOOLS over the result."""
+    services = SERVICES if services is None else services
     sys.path.insert(0, str(tools / "src"))
     from synwave_tools import compose, eti, frames  # noqa: PLC0415
 
@@ -73,10 +88,9 @@ def check(work: Path, tools: Path) -> None:
 
     sent = read(work / "mux.eti")
     require(len(sent) == FRAMES, "the multiplexer did not write every frame")
-    heard = dab_receive.receive(dab_receive.read_cs16(work / "mux.cs16"))
     require(heard.fics == [frame.fic for frame in sent], "the FIC is not the one sent")
     require(len(heard.cifs) == FRAMES - 15, "not as many CIFs as expected were read")
-    require(sorted(heard.subchannels) == [s[0] for s in SUBCHANNELS], "the sub-channels of the FIC are not the ones sent")
+    require(sorted(heard.subchannels) == [s[0] for s in subchannels], "the sub-channels of the FIC are not the ones sent")
     recovered = b""
     for number, cif in enumerate(heard.cifs):
         frame = sent[number]
@@ -96,10 +110,5 @@ def check(work: Path, tools: Path) -> None:
     text = frames.text_report(report)
     print(text)
     require(report["errors"] == 0, "the analyzer finds errors in the received stream")
-    for label in SERVICES.values():
+    for label in services.values():
         require(label in text, f"the service {label!r} is not in the received stream")
-    error = likeness(work / "mux.cs16", work / "mux.cf32")
-    print(f"I/Q of the logic against the modulator of SYNWAVE-MUX: {100 * error:.3f} % RMS; "
-          f"constellation of the receiver: {100 * heard.worst_error:.3f} % RMS")
-    require(error < 0.01, "the I/Q is not the one of the multiplexer")
-    print(f"END_TO_END=PASS {len(heard.cifs)} CIFs and {len(heard.fics)} FICs equal to the ETI sent (simulation)")

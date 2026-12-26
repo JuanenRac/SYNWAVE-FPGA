@@ -205,10 +205,15 @@ def read_cs16(path: Path) -> list[complex]:
 
 
 def receive(samples: list[complex]) -> Capture:
+    return decode(dab_model.demodulate(samples[start:start + dab_model.FRAME])
+                  for start in range(0, len(samples) - dab_model.FRAME + 1, dab_model.FRAME))
+
+
+def decode(frames) -> Capture:
+    """From the demodulated transmission frames, (bit pairs of the 75 data symbols, error of the constellation) each."""
     out = Capture()
     msc: list[list[int]] = []
-    for start in range(0, len(samples) - dab_model.FRAME + 1, dab_model.FRAME):
-        symbols, error = dab_model.demodulate(samples[start:start + dab_model.FRAME])
+    for symbols, error in frames:
         out.worst_error = max(out.worst_error, error)
         bits: list[int] = []
         for pairs in symbols:

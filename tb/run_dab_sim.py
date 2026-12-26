@@ -28,6 +28,7 @@ BENCHES = {
     "synwave_carrier_sum": ("synwave_carrier_sum",),
     "synwave_eco_out": ("synwave_eco_out",),
     "synwave_jesd_tx": ("synwave_jesd_tx",),
+    "synwave_dab_combine": ("synwave_carrier_sum", "synwave_dab_combine"),
     "synwave_dab_tx": CHAIN,
 }
 
