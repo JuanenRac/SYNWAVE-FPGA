@@ -31,7 +31,8 @@ module synwave_rescue_tb;
     synwave_rescue_top #(.FPGA_BUILD_ID(32'h5E5C_0001), .MAX_BYTES(WORDS * 4), .TIMEOUT_CYCLES(LIMIT)) dut (
         .clk(clk), .rst_n(rst_n), .boot_id(boot_id), .in_w_en(in_w_en), .in_w_addr(in_w_addr),
         .in_w_data(in_w_data), .in_full(in_full), .out_r_addr(out_r_addr), .out_r_data(out_r_data),
-        .out_r_free(out_r_free), .out_full(out_full), .s_axi_awaddr(12'd0), .s_axi_awvalid(1'b0), .s_axi_awready(), .s_axi_wdata(32'd0),
+        .out_r_free(out_r_free), .out_full(out_full),
+        .s_axi_awaddr(12'd0), .s_axi_awvalid(1'b0), .s_axi_awready(), .s_axi_wdata(32'd0),
         .s_axi_wstrb(4'd0), .s_axi_wvalid(1'b0), .s_axi_wready(), .s_axi_bresp(), .s_axi_bvalid(), .s_axi_bready(1'b1),
         .s_axi_araddr(s_axi_araddr), .s_axi_arvalid(s_axi_arvalid), .s_axi_arready(), .s_axi_rdata(s_axi_rdata),
         .s_axi_rresp(), .s_axi_rvalid(s_axi_rvalid), .s_axi_rready(1'b1), .load_wr_en(load_wr_en),

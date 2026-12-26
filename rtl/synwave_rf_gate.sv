@@ -16,9 +16,10 @@
 // `armed` and then `tx_cmd` have to rise again. A loss while `armed` is asked for is also latched.
 //
 // Levels (Q0.32) are loaded with `load_req`; one that would go past the ceiling, also with the ramp where it is now, is
-// refused whole and never trimmed. A load with a time (`load_ramp_ms`) takes each level that changes to its new value in
-// a straight line while emitting; the check then counts, for each level, the larger of the value on the way and the new
-// one. Off air, or with a time of zero, a load is applied at once. The ceiling is set only disarmed with the mute read back, and only a new
+// refused whole and never trimmed. A load with a time (`load_ramp_ms`) takes each level that changes to its new value
+// in a straight line while emitting; the check then counts, for each level, the larger of the value on the way and the
+// new one. Off air, or with a time of zero, a load is applied at once. The ceiling is set only disarmed with the mute
+// read back, and only a new
 // configuration of the FPGA clears it. Factory values are safe: every limit at zero lets nothing out.
 //
 // `clk` is the clock of the samples, `safe_clk` an independent one. Simulation only: not synthesised or timed, without

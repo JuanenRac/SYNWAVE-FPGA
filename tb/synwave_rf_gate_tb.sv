@@ -64,7 +64,8 @@ module synwave_rf_gate_tb;
         .permit_fb(f_tx_enable), .fb_valid(1'b1), .mute_ack(mute_ack), .ceiling_req(ceiling_req),
         .ceiling_value(ceiling_value), .ceiling_done(), .ceiling_result(), .ceiling(), .load_req(load_req),
         .load_sum_gain(load_sum_gain), .load_gain(load_gain), .load_active(load_active), .load_ramp_ms(load_ramp_ms),
-        .load_done(), .load_result(), .over_ceiling(), .level_moving(), .in_valid(1'b1), .in_i(in_i), .in_q(in_q), .out_valid(f_out_valid),
+        .load_done(), .load_result(), .over_ceiling(), .level_moving(),
+        .in_valid(1'b1), .in_i(in_i), .in_q(in_q), .out_valid(f_out_valid),
         .out_i(f_out_i), .out_q(f_out_q), .clear_req(clear_req), .clear_bits(clear_bits), .clear_event(clear_event),
         .clear_done(), .clear_result(), .fault_latched(), .fault_events(), .first_cause(), .tx_enable(f_tx_enable),
         .armed_state(), .mute_blind(), .inhibit_reason(f_inhibit_reason), .clock_beat()

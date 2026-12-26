@@ -7,8 +7,8 @@
 
 // The rescue image: the control register bank, the frame mailboxes, the loader of a work image and the RF outputs held
 // inhibited. It has no signal path, so nothing in it can emit. Its identity is given at build time, like that of a work
-// image; the host reads it to know which of the two it is talking to. A frame that asks for configuration, arming or any
-// other order is answered NOT_READY; a session can be opened, the state read (never past DISCOVERY) and a DISARM is
+// image; the host reads it to know which of the two it is talking to. A frame that asks for configuration, arming or
+// any other order is answered NOT_READY; a session can be opened, the state read (never past DISCOVERY) and a DISARM is
 // acknowledged. Going back to it from a hung image is a power cycle ordered outside the FPGA. Simulation only: no PCIe
 // endpoint, no pins, not synthesised or timed, nothing has run on hardware.
 module synwave_rescue_top
