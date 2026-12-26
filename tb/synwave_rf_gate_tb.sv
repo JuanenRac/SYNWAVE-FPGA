@@ -27,6 +27,8 @@ module synwave_rf_gate_tb;
     logic [31:0] ceiling_value = 32'd0, load_sum_gain = 32'd0;
     logic [127:0] load_gain = '0;
     logic [3:0] load_active = 4'd0;
+    logic [15:0] load_ramp_ms = 16'd0;
+    logic level_moving;
     logic clear_req = 1'b0;
     logic fb_valid = 1'b1, in_valid = 1'b1, feeding = 1'b1;
     logic mute_blind;
@@ -47,7 +49,7 @@ module synwave_rf_gate_tb;
 
     synwave_rf_gate #(
         .CHANNELS(4), .RAMP_UP(16384), .RAMP_DOWN(32768), .HEARTBEAT_LIMIT(HB_LIMIT), .CLOCK_WINDOW(WINDOW),
-        .CLOCK_MIN_EDGES(8), .CLOCK_MAX_EDGES(12), .MUTE_DEADLINE(DEADLINE), .BLIND_LIMIT(BLIND)
+        .CLOCK_MIN_EDGES(8), .CLOCK_MAX_EDGES(12), .MUTE_DEADLINE(DEADLINE), .BLIND_LIMIT(BLIND), .CLK_PER_MS(2000)
     ) dut (.*);
 
     // The factory gate: no limit of the unit is known.
@@ -61,8 +63,9 @@ module synwave_rf_gate_tb;
         .ref_missing(ref_missing), .feeding(1'b1), .session_start(session_start), .heartbeat(heartbeat), .mute_fb(1'b1),
         .permit_fb(f_tx_enable), .fb_valid(1'b1), .mute_ack(mute_ack), .ceiling_req(ceiling_req),
         .ceiling_value(ceiling_value), .ceiling_done(), .ceiling_result(), .ceiling(), .load_req(load_req),
-        .load_sum_gain(load_sum_gain), .load_gain(load_gain), .load_active(load_active), .load_done(),
-        .load_result(), .over_ceiling(), .in_valid(1'b1), .in_i(in_i), .in_q(in_q), .out_valid(f_out_valid),
+        .load_sum_gain(load_sum_gain), .load_gain(load_gain), .load_active(load_active), .load_ramp_ms(load_ramp_ms),
+        .load_done(), .load_result(), .over_ceiling(), .level_moving(),
+        .in_valid(1'b1), .in_i(in_i), .in_q(in_q), .out_valid(f_out_valid),
         .out_i(f_out_i), .out_q(f_out_q), .clear_req(clear_req), .clear_bits(clear_bits), .clear_event(clear_event),
         .clear_done(), .clear_result(), .fault_latched(), .fault_events(), .first_cause(), .tx_enable(f_tx_enable),
         .armed_state(), .mute_blind(), .inhibit_reason(f_inhibit_reason), .clock_beat()
@@ -106,7 +109,7 @@ module synwave_rf_gate_tb;
     end
 
     initial begin
-        #2000000 $fatal(1, "synwave_rf_gate_tb timed out");
+        #20_000_000 $fatal(1, "synwave_rf_gate_tb timed out");
     end
 
     task automatic check(input logic ok, input string what);
@@ -251,6 +254,54 @@ module synwave_rf_gate_tb;
         cycles(20);
         on_air("still on air at the lower level");
         check(magnitude(out_i) <= SAMPLE / 8 + 2, "level lowered");
+        load(HALF, {96'd0, HALF}, 4'b0001);
+        cycles(20);
+
+        // ---------------------------------------------------------------- a change of level over a time
+        // 20 ms of 2000 cycles each: from 1/2 of the sum to 1/4 in a straight line.
+        load_ramp_ms = 16'd20;
+        load(QUARTER, {96'd0, HALF}, 4'b0001);
+        check(load_result == 2'd0 && level_moving, "a level with a time is taken");
+        cycles(20000);
+        check(level_moving && magnitude(out_i) > SAMPLE / 8 + 500 && magnitude(out_i) < SAMPLE / 4 - 500,
+              "half way");
+        cycles(22000);
+        check(!level_moving && magnitude(out_i) <= SAMPLE / 8 + 2 && magnitude(out_i) >= SAMPLE / 8 - 2,
+              "the new level after the time");
+        load(HALF, {96'd0, HALF}, 4'b0001);
+        cycles(20000);
+        check(level_moving && magnitude(out_i) > SAMPLE / 8 + 500 && magnitude(out_i) < SAMPLE / 4 - 500,
+              "half way up");
+        check(tx_enable && fault_latched == 0, "a level on its way latches nothing");
+        cycles(22000);
+        check(!level_moving && magnitude(out_i) >= SAMPLE / 4 - 2, "up again");
+        // One channel down over time: another cannot take its place before it has left it. A channel gain travels twice
+        // the steps of the sum above, so it gets twice the time.
+        load_ramp_ms = 16'd40;
+        load(HALF, {64'd0, HALF, 32'd0}, 4'b0011);
+        check(load_result == 2'd2, "two channels at once would be above while one is still up");
+        load(HALF, {64'd0, 32'd0, 32'd0}, 4'b0011);
+        check(load_result == 2'd0, "lowering the first channel");
+        cycles(20);
+        load(HALF, {64'd0, HALF, 32'd0}, 4'b0011);
+        check(load_result == 2'd2, "the second waits for the first");
+        cycles(82000);
+        load(HALF, {64'd0, HALF, 32'd0}, 4'b0011);
+        check(load_result == 2'd0, "taken once the first is down");
+        cycles(82000);
+        on_air("on air on the second channel");
+        // Losing the permission ends the ramp: it is not resumed, and what comes back is the new level.
+        load(QUARTER, {64'd0, HALF, 32'd0}, 4'b0011);
+        cycles(50);
+        emission_permit = 1'b0;
+        #1 dark("permit withdrawn during a ramp");
+        emission_permit = 1'b1;
+        cycles(5);
+        check(!level_moving, "off air nothing is on its way");
+        load_ramp_ms = 16'd0;
+        recover;
+        go;
+        check(magnitude(out_i) <= SAMPLE / 8 + 2, "the new level on the next arm");
         load(HALF, {96'd0, HALF}, 4'b0001);
         cycles(20);
 

@@ -5,9 +5,11 @@
 // =============================================================================
 `timescale 1ns / 1ps
 
-// The rescue image: a good work image, then every way of failing, with a configuration port that stalls. The images are
-// invented words; nothing is a bitstream. RF stays inhibited throughout.
+// The rescue image: a good work image, then every way of failing, with a configuration port that stalls, and the frames
+// of configuration and arming, all refused. The images are invented words; nothing is a bitstream. RF stays inhibited
+// throughout.
 module synwave_rescue_tb;
+    import synwave_frame_pkg::*;
     localparam int LIMIT = 200, WORDS = 64;
 
     logic clk = 1'b0, rst_n = 1'b0;
@@ -21,8 +23,16 @@ module synwave_rescue_tb;
     logic        s_axi_arvalid = 1'b0, s_axi_rvalid;
     logic [11:0] s_axi_araddr = 12'd0;
 
+    logic [63:0] boot_id = 64'h1122_3344_5566_7788;
+    logic        in_w_en = 1'b0, out_r_free = 1'b0, in_full, out_full;
+    logic [10:0] in_w_addr = 11'd0, out_r_addr = 11'd0;
+    logic [31:0] in_w_data = 32'd0, out_r_data;
+
     synwave_rescue_top #(.FPGA_BUILD_ID(32'h5E5C_0001), .MAX_BYTES(WORDS * 4), .TIMEOUT_CYCLES(LIMIT)) dut (
-        .clk(clk), .rst_n(rst_n), .s_axi_awaddr(12'd0), .s_axi_awvalid(1'b0), .s_axi_awready(), .s_axi_wdata(32'd0),
+        .clk(clk), .rst_n(rst_n), .boot_id(boot_id), .in_w_en(in_w_en), .in_w_addr(in_w_addr),
+        .in_w_data(in_w_data), .in_full(in_full), .out_r_addr(out_r_addr), .out_r_data(out_r_data),
+        .out_r_free(out_r_free), .out_full(out_full),
+        .s_axi_awaddr(12'd0), .s_axi_awvalid(1'b0), .s_axi_awready(), .s_axi_wdata(32'd0),
         .s_axi_wstrb(4'd0), .s_axi_wvalid(1'b0), .s_axi_wready(), .s_axi_bresp(), .s_axi_bvalid(), .s_axi_bready(1'b1),
         .s_axi_araddr(s_axi_araddr), .s_axi_arvalid(s_axi_arvalid), .s_axi_arready(), .s_axi_rdata(s_axi_rdata),
         .s_axi_rresp(), .s_axi_rvalid(s_axi_rvalid), .s_axi_rready(1'b1), .load_wr_en(load_wr_en),
@@ -107,6 +117,77 @@ module synwave_rescue_tb;
         check(load_rd_data === {16'd0, cause, state}, what);
     endtask
 
+    // ------------------------------------------------------------------------------------------------ frames
+    logic [31:0] frame [0:19];
+    logic [31:0] host_sequence = 32'd0, got_type, got_result, got_state;
+
+    function automatic logic [31:0] frame_crc(input logic [31:0] crc, input logic [31:0] data);
+        logic [31:0] next;
+        next = crc;
+        for (int b = 0; b < 4; b = b + 1) begin
+            next = next ^ {24'd0, data[b*8 +: 8]};
+            for (int i = 0; i < 8; i = i + 1)
+                next = (next >> 1) ^ (CRC32C_POLYNOMIAL & {32{next[0]}});
+        end
+        return next;
+    endfunction
+
+    task automatic mail(input logic [10:0] address, input logic [31:0] data);
+        @(negedge clk);
+        in_w_en = 1'b1;
+        in_w_addr = address;
+        in_w_data = data;
+        @(negedge clk);
+        in_w_en = 1'b0;
+    endtask
+
+    task automatic peek(input logic [10:0] address, output logic [31:0] value);
+        @(negedge clk) out_r_addr = address;
+        @(negedge clk) value = out_r_data;
+    endtask
+
+    // A frame with `payload` words, the first and the third given, then its reply read and freed.
+    task automatic ask(input logic [15:0] kind, input integer payload, input logic [31:0] p0, input logic [31:0] p2,
+                       input logic [15:0] replied, input logic [15:0] result, input string what);
+        logic [31:0] crc;
+        integer words, waited;
+        host_sequence = host_sequence + 32'd1;
+        frame[0] = MAGIC;
+        frame[1] = 32'h0000_0001;
+        frame[2] = {16'd0, kind};
+        frame[3] = payload * 4;
+        frame[4] = host_sequence;
+        frame[5] = host_sequence;
+        frame[6] = boot_id[31:0];
+        frame[7] = boot_id[63:32];
+        frame[8] = 32'd0;
+        crc = 32'hFFFF_FFFF;
+        for (int i = 0; i < 9; i = i + 1) crc = frame_crc(crc, frame[i]);
+        frame[9] = ~frame_crc(crc, 32'd0);
+        for (int i = 0; i < payload; i = i + 1) frame[10 + i] = i == 0 ? p0 : i == 2 ? p2 : 32'd0;
+        words = 10 + payload;
+        crc = 32'hFFFF_FFFF;
+        for (int i = 0; i < words; i = i + 1) crc = frame_crc(crc, frame[i]);
+        frame[words] = ~crc;
+        for (int i = 0; i <= words; i = i + 1) mail(11'(i), frame[i]);
+        mail(11'h500, (words + 1) * 4);
+        mail(11'h501, 32'd1);
+        waited = 0;
+        while (out_full !== 1'b1 && waited < 5000) begin
+            @(negedge clk);
+            waited = waited + 1;
+        end
+        check(out_full, what);
+        peek(11'd2, got_type);
+        peek(11'd10, got_result);
+        peek(11'd15, got_state);
+        check(got_type == {FLAG_RESPONSE, replied} && got_result[15:0] == result, what);
+        @(negedge clk) out_r_free = 1'b1;
+        @(negedge clk) out_r_free = 1'b0;
+        repeat (20) @(negedge clk);
+        check(tx_enable === 1'b0 && rf_request === 1'b0, "no frame puts anything on air");
+    endtask
+
     initial begin
         #1000000 $fatal(1, "synwave_rescue_tb timed out");
     end
@@ -172,6 +253,19 @@ module synwave_rescue_tb;
         rst_n = 1'b1;
         status(8'd0, 8'd0, "a reset forgets it");
         check(!image_ok, "not ok after reset");
+
+        ask(MSG_ENGINE_ARM_REQUEST, 2, 32'd60000, 32'd0, MSG_NACK, RESULT_NOT_READY, "arm before a session");
+        ask(MSG_HELLO, 6, 32'd0, 32'h5E55_0001, MSG_HELLO_ACK, RESULT_OK, "a session opens");
+        ask(MSG_GET_STATUS, 0, 32'd0, 32'd0, MSG_STATUS_REPLY, RESULT_OK, "the state is read");
+        check(got_state == 32'd1, "DISCOVERY, never more");
+        ask(MSG_CONFIG_COMMIT, 8, 32'd1, 32'd0, MSG_NACK, RESULT_NOT_READY, "no configuration");
+        ask(MSG_CONFIG_ABORT, 0, 32'd0, 32'd0, MSG_NACK, RESULT_NOT_READY, "no configuration to abort");
+        ask(MSG_LEVEL_CEILING_SET_REQUEST, 2, 32'h8000_0000, 32'd0, MSG_NACK, RESULT_NOT_READY, "no ceiling");
+        ask(MSG_ENGINE_ARM_REQUEST, 2, 32'd60000, 32'd0, MSG_NACK, RESULT_NOT_READY, "no arm");
+        ask(MSG_TX_ACTIVATE_REQUEST, 1, 32'd1, 32'd0, MSG_NACK, RESULT_NOT_READY, "no activate");
+        ask(MSG_LEVEL_SET_REQUEST, 4, 32'd0, 32'd0, MSG_NACK, RESULT_NOT_READY, "no level");
+        ask(MSG_FAULT_CLEAR_REQUEST, 2, 32'd0, 32'd0, MSG_NACK, RESULT_NOT_READY, "no fault clear");
+        ask(MSG_ENGINE_DISARM, 1, 32'd0, 32'd0, MSG_ENGINE_DISARM_ACK, RESULT_OK, "DISARM is acknowledged");
 
         check(tx_enable === 1'b0 && rf_request === 1'b0 && out_i === 16'sd0 && out_q === 16'sd0, "RF inhibited");
         if (failures == 0) $display("PASS synwave_rescue_tb");

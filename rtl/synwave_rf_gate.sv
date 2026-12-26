@@ -16,7 +16,10 @@
 // `armed` and then `tx_cmd` have to rise again. A loss while `armed` is asked for is also latched.
 //
 // Levels (Q0.32) are loaded with `load_req`; one that would go past the ceiling, also with the ramp where it is now, is
-// refused whole and never trimmed. The ceiling is set only disarmed with the mute read back, and only a new
+// refused whole and never trimmed. A load with a time (`load_ramp_ms`) takes each level that changes to its new value
+// in a straight line while emitting; the check then counts, for each level, the larger of the value on the way and the
+// new one. Off air, or with a time of zero, a load is applied at once. The ceiling is set only disarmed with the mute
+// read back, and only a new
 // configuration of the FPGA clears it. Factory values are safe: every limit at zero lets nothing out.
 //
 // `clk` is the clock of the samples, `safe_clk` an independent one. Simulation only: not synthesised or timed, without
@@ -30,7 +33,8 @@ module synwave_rf_gate #(
     parameter int CLOCK_MIN_EDGES = 0,
     parameter int CLOCK_MAX_EDGES = 0,
     parameter int MUTE_DEADLINE = 0,          // `safe_clk` cycles
-    parameter int BLIND_LIMIT = 0             // `safe_clk` cycles
+    parameter int BLIND_LIMIT = 0,            // `safe_clk` cycles
+    parameter int CLK_PER_MS = 122_880        // `clk` cycles of one millisecond, for the time of a level change
 ) (
     input  logic                     clk,
     input  logic                     safe_clk,
@@ -66,9 +70,11 @@ module synwave_rf_gate #(
     input  logic [31:0]              load_sum_gain,
     input  logic [CHANNELS*32-1:0]   load_gain,
     input  logic [CHANNELS-1:0]      load_active,
+    input  logic [15:0]              load_ramp_ms,     // 0 = at once
     output logic                     load_done,
     output logic [1:0]               load_result,      // 0 applied, 1 no ceiling, 2 above it
     output logic                     over_ceiling,     // what is applied goes past the ceiling
+    output logic                     level_moving,     // a level is on its way to its new value
     // Signal.
     input  logic                     in_valid,
     input  logic [CHANNELS*16-1:0]   in_i,
@@ -181,10 +187,38 @@ module synwave_rf_gate #(
     // The ramp of the sum as Q0.32; 33 bits because unity does not fit in 32.
     wire [32:0]       ramp_q32 = {ramp_level, 15'd0};
     wire [PROD_W-1:0] limit = PROD_W'({ceiling, 32'd0});
-    wire [SUM_W-1:0]  asked_total = added(load_gain, load_active);
+    // What is on air of each level while a change is on its way, in Q0.32; the sum is the last one.
+    logic [CHANNELS*17-1:0] gain_now;
+    logic [16:0]            sum_now;
+    logic [CHANNELS:0]      moving;
+    wire                    ramped = tx_enable && load_ramp_ms != 16'd0;
+    logic [CHANNELS*32-1:0] bound_gain;
+    always @* begin
+        for (int c = 0; c < CHANNELS; c = c + 1)
+            bound_gain[c*32 +: 32] = ramped && {gain_now[c*17 +: 17], 15'd0} > load_gain[c*32 +: 32]
+                                     ? {gain_now[c*17 +: 17], 15'd0} : load_gain[c*32 +: 32];
+    end
+    wire [31:0]       bound_sum = ramped && {sum_now, 15'd0} > load_sum_gain ? {sum_now, 15'd0} : load_sum_gain;
+    wire [SUM_W-1:0]  asked_total = added(bound_gain, load_active);
     wire [SUM_W-1:0]  held_total = added(gain, active);
-    wire              asked_above = (PROD_W'(asked_total) * PROD_W'(load_sum_gain) > limit) ||
+    wire              asked_above = (PROD_W'(asked_total) * PROD_W'(bound_sum) > limit) ||
                                     (PROD_W'(asked_total) * PROD_W'(ramp_q32) > limit);
+    wire              take = load_req && ceiling != 32'd0 && !asked_above;
+
+    genvar r;
+    generate
+        for (r = 0; r < CHANNELS; r = r + 1) begin : channel_ramp
+            synwave_gain_ramp #(.CLK_PER_MS(CLK_PER_MS)) ramp (
+                .clk(clk), .rst_n(cfg_rst_n), .snap(~tx_enable), .load(take), .value(load_gain[r*32+15 +: 17]),
+                .ramp_ms(load_ramp_ms), .now(gain_now[r*17 +: 17]), .moving(moving[r])
+            );
+        end
+    endgenerate
+    synwave_gain_ramp #(.CLK_PER_MS(CLK_PER_MS)) sum_ramp (
+        .clk(clk), .rst_n(cfg_rst_n), .snap(~tx_enable), .load(take), .value(load_sum_gain[31:15]),
+        .ramp_ms(load_ramp_ms), .now(sum_now), .moving(moving[CHANNELS])
+    );
+    assign level_moving = |moving;
 
     assign over_ceiling = level_over || (PROD_W'(held_total) * PROD_W'(ramp_q32) > limit);
 
@@ -223,11 +257,11 @@ module synwave_rf_gate #(
     always @* begin
         any_level = 1'b0;
         for (int c = 0; c < CHANNELS; c = c + 1) begin
-            sum_channels[c*18 +: 18] = active[c] ? {1'b0, gain[c*32+15 +: 17]} : 18'd0;
-            if (active[c] && gain[c*32+15 +: 17] != 17'd0) any_level = 1'b1;
+            sum_channels[c*18 +: 18] = active[c] ? {1'b0, gain_now[c*17 +: 17]} : 18'd0;
+            if (active[c] && gain_now[c*17 +: 17] != 17'd0) any_level = 1'b1;
         end
     end
-    wire [17:0] sum_top = {1'b0, sum_gain[31:15]};
+    wire [17:0] sum_top = {1'b0, sum_now};
     wire        sum_on = tx_enable & ~over_ceiling;
 
     // `run` rises two clocks after the permission, as the sum asks to see it low first.
@@ -238,7 +272,8 @@ module synwave_rf_gate #(
         else run_sync <= {run_sync[0], 1'b1};
     end
 
-    assign emitting = feeding && sum_on && any_level && sum_top != 18'd0 && ramp_level == sum_top;
+    // The detector is not asked to hear the signal while a level is on its way.
+    assign emitting = feeding && sum_on && any_level && sum_top != 18'd0 && ramp_level == sum_top && !level_moving;
     assign mute_blind = blind;
 
     logic [31:0] clip_count;
