@@ -45,7 +45,7 @@ CERN-OHL-S-2.0 - see LICENSE
 | Tecnología | SystemVerilog |
 | Destino | FPGA de la clase Artix-7 |
 | Licencia | CERN-OHL-S-2.0 |
-| Pruebas | 29 (`iverilog`, `unittest`) |
+| Pruebas | 32 (`iverilog`, `unittest`) |
 
 ## 📡 Qué es
 
@@ -67,7 +67,7 @@ La cadena FM/MPX de este diseño FPGA es solo un banco de referencia, en simulac
 
 ## 🔧 Qué hay hoy
 
-Una protección de transmisión en SystemVerilog apagada tras el reinicio, con un banco de pruebas que se ejecuta en simulación. Tiene además una primera cadena FM (preénfasis, múltiplex estéreo con piloto, inyección de RDS, límite de desviación con limitador de audio opcional y un modulador FM en banda base compleja) y un modulador OFDM de DAB en modo I. Ambos se comparan con modelos en el ordenador y existen solo en simulación: sin sintetizar ni analizar tiempos, sin conectar a la protección de transmisión y sin pines. Tiene además una comprobación del silencio, un banco de registros de solo lectura, la medida de una referencia externa y una protección de mantenimiento sin referencia. La protección de transmisión queda enclavada y armar no basta para habilitar la salida. Todo solo en simulación. También se simula un bloque que libera las tramas en una red de frecuencia única, sin conectar a la protección de transmisión. También se simulan un enclavamiento de fallos de seguridad que un reinicio del bus no borra, buzones de tramas para el enlace con el equipo anfitrión y un lector DMA con límite de tiempo, sin unir en un solo nivel superior. También se simula una cadena DAB en modo I desde ETI(NI) o desde los bytes hasta I/Q: codificación de canal con protección de error uniforme y desigual, entrelazado temporal y montaje de la trama, sin TII ni interpolación a la frecuencia de un conversor. Se simulan además una suma de portadoras con ganancias, rampa y silencio, la salida paralela de la variante menor, las capas de transporte y enlace de JESD204B (sin comprobar contra un conversor ni un núcleo de un fabricante) y un techo del nivel digital. La suma de portadoras y el techo de nivel están unidos a la protección de transmisión, al enclavamiento de fallos y a la vigilancia del latido del ordenador y del reloj de muestreo en una guarda de emisión (`rtl/synwave_rf_gate.sv`): sin permiso para emitir, o por encima del techo, las muestras son cero. La guarda todavía no está conectada a las salidas; véase «Emission gate» en `docs/REGISTER_MAP.md`.
+Todo es SystemVerilog comprobado solo en simulación: nada está sintetizado ni temporizado, no hay pines ni extremo PCIe. El camino de seguridad está unido: la puerta de emisión reúne la protección de transmisión (apagada tras el reinicio), el tope de nivel, el fallo enclavado, la vigilancia del latido del equipo y del reloj de muestras y la suma de portadoras, y el diseño unido la junta con los registros de control, los buzones de tramas, el lector DMA y el respaldo de funcionamiento sin referencia. Un motor de mensajes responde a las tramas del equipo: sesión, estado, tope de nivel y, solo si se activa (apagado de fábrica), armar, emitir, cambiar el nivel y borrar un fallo. Sin permiso para emitir, o por encima del tope, las muestras son cero. También simulados, fuera del camino de la señal: una cadena FM como banco de referencia, una cadena DAB modo I de ETI(NI) o bytes a I/Q, una liberación de tramas para redes de frecuencia única, las dos variantes de salida y una imagen de rescate.
 
 ## 📊 Estado del proyecto
 

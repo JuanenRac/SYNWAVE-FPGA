@@ -45,7 +45,7 @@ CERN-OHL-S-2.0 - see LICENSE
 | Tecnologie | SystemVerilog |
 | Destinazione | FPGA di classe Artix-7 |
 | Licenza | CERN-OHL-S-2.0 |
-| Test | 29 (`iverilog`, `unittest`) |
+| Test | 32 (`iverilog`, `unittest`) |
 
 ## 📡 Che cos'è
 
@@ -67,7 +67,7 @@ La catena FM/MPX di questo progetto FPGA è solo un banco di riferimento, in sim
 
 ## 🔧 Cosa c'è oggi
 
-Una protezione di trasmissione in SystemVerilog spenta dopo il reset, con un testbench eseguito in simulazione. Ha inoltre una prima catena FM (preenfasi, multiplex stereo con pilota, iniezione RDS, limite di deviazione con limitatore audio facoltativo e un modulatore FM in banda base complessa) e un modulatore OFDM DAB in modo I. Entrambi sono confrontati con modelli sul computer ed esistono solo in simulazione: non sintetizzati né analizzati nei tempi, non collegati alla protezione di trasmissione e senza pin. Ha inoltre un controllo del silenziamento, un banco di registri in sola lettura, la misura di un riferimento esterno e una protezione di mantenimento. La protezione di trasmissione resta bloccata e armare da solo non abilita l'uscita. Tutto solo in simulazione. È simulato anche un blocco di rilascio delle trame per reti isofrequenza, non collegato alla protezione di trasmissione. Sono simulati anche un blocco dei guasti di sicurezza che un reset del bus non cancella, caselle di trame per il collegamento con l'host e un lettore DMA con limite di tempo, non ancora uniti in un unico livello superiore. È simulata anche una catena DAB in modo I da ETI(NI) o dai byte a I/Q: codifica di canale con protezione dagli errori uniforme e non uniforme, interleaving temporale e composizione della trama, senza TII né interpolazione alla frequenza di un convertitore. Sono simulati inoltre una somma di portanti con guadagni, rampa e silenziamento, l'uscita parallela della variante minore, gli strati di trasporto e di collegamento JESD204B (non verificati con un convertitore o un core del produttore) e un tetto del livello digitale. La somma di portanti e il tetto di livello sono uniti alla protezione di trasmissione, al blocco dei guasti e al controllo del battito del computer e del clock di campionamento in uno sbarramento di emissione (`rtl/synwave_rf_gate.sv`): senza permesso di trasmettere, o sopra il tetto, i campioni sono zero. Lo sbarramento non è ancora collegato alle uscite; vedi «Emission gate» in `docs/REGISTER_MAP.md`.
+È tutto SystemVerilog verificato solo in simulazione: nulla è sintetizzato o analizzato nei tempi, non ci sono pin né endpoint PCIe. Il percorso di sicurezza è unito: la porta di emissione riunisce la protezione di trasmissione (spenta dopo il reset), il limite di livello, il guasto memorizzato, la sorveglianza del battito e del clock dei campioni e la somma delle portanti, e il progetto completo la collega ai registri di controllo, alle caselle dei frame, al lettore DMA e alla riserva di holdover. Un motore dei messaggi risponde ai frame dell'host: sessione, stato, limite di livello e, solo se attivato (spento di fabbrica), armamento, emissione, cambio di livello e cancellazione di un guasto. Senza permesso di emettere, o sopra il limite, i campioni sono zero. Anche simulati, fuori dal percorso del segnale: una catena FM come banco di riferimento, una catena DAB modo I da ETI(NI) o byte a I/Q, un rilascio dei frame per reti a frequenza singola, le due varianti di uscita e un'immagine di recupero.
 
 ## 📊 Stato del progetto
 

@@ -26,7 +26,11 @@ module synwave_fault_events
     input  logic [63:0]       event_us,       // monotonic time of that event
     input  logic [63:0]       boot_id,
     input  logic [31:0]       generation,
-    // Writer side of the mailbox.
+    // Writer side of the mailbox, shared with the replies of the message engine.
+    input  logic              hold,           // another writer is in the buffer: do not start
+    output logic              wants,          // writing, or about to start
+    input  logic [31:0]       sequence_next,  // number of the next frame to the host
+    output logic              sequence_taken,
     input  logic              full,
     output logic              w_en,
     output logic [ADDR_W-1:0] w_addr,
@@ -54,6 +58,9 @@ module synwave_fault_events
     logic [31:0] head_crc, frame_crc;
 
     wire [12:0] pending = latched & ~sent;
+    wire        start = phase == IDLE && pending != 13'd0 && !full && !hold;
+    assign wants = phase != IDLE || (pending != 13'd0 && !full);
+    assign sequence_taken = start;
 
     function automatic logic [4:0] lowest(input logic [12:0] bits);
         lowest = 5'd0;
@@ -107,10 +114,10 @@ module synwave_fault_events
         end else begin
             sent <= sent & latched;
             case (phase)
-                IDLE: if (pending != 13'd0 && !full) begin
+                IDLE: if (start) begin
                     code <= lowest(pending);
                     index <= 5'd0;
-                    sequence_q <= sequence_q + 32'd1;
+                    sequence_q <= sequence_next;
                     number_q <= event_count;
                     raw_q <= lowest(pending) == 5'd6 ? (mute_blind ? 32'd2 : 32'd1) : 32'd0;
                     generation_q <= generation;

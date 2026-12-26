@@ -10,6 +10,7 @@ RTL: `rtl/synwave_status_regs.sv` (read port) and `rtl/synwave_ref_meter.sv`. Te
 | 0x5C | MUTE_FEEDBACK | RO | 0 |
 | 0x68 | REF_STATUS | RO | 0 |
 | 0x6C | REF_ERROR | RO | 0 |
+| 0x70 | LEVEL_CEILING | RO | 0 |
 
 ## 0x5C MUTE_FEEDBACK
 
@@ -39,6 +40,10 @@ The register only reports. It does not compare the three readings, latch a misma
 ## 0x6C REF_ERROR
 
 Signed 32-bit, units of 0.1 ppb: (external 10 MHz - OCXO) / OCXO. Positive means the external reference is the faster one. It reads 0 unless bit 1 of REF_STATUS is 1; read REF_STATUS first.
+
+## 0x70 LEVEL_CEILING
+
+The stored ceiling of the digital level, unsigned Q0.32; 0 while there is none. It cannot be written by register: it is set by a message or by the port of the gate, only disarmed with the mute read back.
 
 ## Reference correction
 
@@ -119,12 +124,31 @@ The control register bank keeps why the last write that changed nothing was refu
 
 | Path | What it does |
 |---|---|
-| Inbound mailbox, `synwave_host_rx` | Checks each frame. `HELLO` with a new session identifier opens the session; `ENGINE_DISARM` drops the arm order until the order is seen down. Refused and not handled frames are counted |
-| Outbound mailbox, `synwave_fault_events` | One `FAULT_EVENT` frame for each latched fault: code = cause number, severity CRITICAL, latched and safety, event number, raw code (cause 6: 1 heard while muted, 2 blind detector), monotonic time in microseconds. Sent again after a bus reset while still latched |
+| Inbound mailbox, `synwave_host_rx` | Checks each frame and hands it to the message engine. By itself it opens the session on `HELLO` with a new identifier and drops the arm order on `ENGINE_DISARM`, until the order is seen down. Refused and not handled frames are counted |
+| Message engine, `synwave_msg_engine` and `synwave_order_bridge` | Answers the frames and carries the orders to the gate (see "Message engine") |
+| Outbound mailbox, `synwave_fault_events` and the message engine | Replies and events share it and one sequence number; events go first. One `FAULT_EVENT` frame for each latched fault: code = cause number, severity CRITICAL, latched and safety, event number, raw code (cause 6: 1 heard while muted, 2 blind detector), monotonic time in microseconds. Sent again after a bus reset while still latched |
 | DMA reader, `synwave_dma_playout` | Two blocks of samples (Q upper half, I lower half) into carrier 0. A faulted block is never played; with nothing to play the samples are zero |
-| Registers | Heartbeat from the control register bank to the watch; `FAULT_STICKY` summary; 0x58, 0x5C, 0x68 and 0x6C on their own read port |
+| Registers | Heartbeat from the control register bank to the watch; `FAULT_STICKY` summary; 0x58, 0x5C, 0x68, 0x6C and 0x70 on their own read port |
 
-Not in the logic: the other messages (arm, activate, ceiling, level, fault clear, status and every reply); those orders are plain ports of the design. No PCIe endpoint and no pins.
+Not in the logic: configuration (`CONFIG_STAGE`, `COMMIT`, `ABORT`) and `REGISTER_READ` are refused with `NOT_READY`; the plain load port stands for the committed configuration. No PCIe endpoint and no pins.
+
+## Message engine
+
+`rtl/synwave_msg_engine.sv` writes one reply for each frame with both CRCs right; `rtl/synwave_order_bridge.sv` carries the ceiling, level and fault clear orders to the clocks of the gate. The switch `engine_enable` is off from the factory: then arming, activating, level changes and fault clearing are answered `NOT_READY` and only the plain ports of the design give those orders. With it on, the plain ports of those orders are not used. Testbenches: `tb/synwave_msg_engine_tb.sv` and the last stage of `tb/synwave_top_tb.sv`.
+
+| Message | What happens | Reply |
+|---|---|---|
+| `HELLO` | A new identifier other than 0 opens the session; while armed this latches a fault | `HELLO_ACK`: largest payload, watchdog time, latched faults |
+| `HEARTBEAT` | Information only; the register renews the watchdog | none |
+| `GET_STATUS` | State, RF on, latched faults, `inhibit_reason`, mute, clock, seconds since configuration | `STATUS_REPLY` |
+| `ENGINE_ARM_REQUEST` | Arms, muted, for `validity_ms`; refused with its causes (`EXTERNAL_REF_REQUIRED`, `INTERLOCK_ACTIVE`, `FAULT_LATCHED`, `CLOCK_UNLOCKED`, `NOT_READY`, `OUT_OF_RANGE` above the ceiling) | `ENGINE_ARM_REPLY` with the arm identifier |
+| `TX_ACTIVATE_REQUEST` | Activates the arm it names, or `BAD_STATE` | `TX_ACTIVATE_REPLY` |
+| `ENGINE_DISARM` | Disarms; needs no session, boot, sequence or switch | `ENGINE_DISARM_ACK` |
+| `LEVEL_CEILING_SET_REQUEST` | Stores the ceiling, only disarmed with the mute read back; taken with the switch off too | `LEVEL_CEILING_SET_REPLY` with the stored value |
+| `LEVEL_SET_REQUEST` | While armed or on air, one gain (channel 255 = the sum), never above what was committed nor above the ceiling. `ramp_ms` is range checked; the sum moves at the ramp of the design, not in that time | `LEVEL_SET_REPLY` |
+| `FAULT_CLEAR_REQUEST` | Acknowledges the mute check and clears the latch if the request cites every latched fault and the last event; never arms | `FAULT_CLEAR_REPLY` |
+
+A frame before a session, with another boot identifier, or with a jump of the sequence (until the state is read, for arm and activate) is refused with a `NACK`; an old or repeated sequence is ignored. `ENGINE_DISARM` does not move the sequence, so the next arm after it needs the state read first. The same order again with its transaction gets the same reply and is not carried out twice; another order with it is `TXN_CONFLICT`. A reply that finds the outbound mailbox full waits, and is dropped and counted when the next frame comes.
 
 ## Rescue image
 

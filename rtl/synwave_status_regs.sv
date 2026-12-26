@@ -5,7 +5,7 @@
 // =============================================================================
 `timescale 1ns / 1ps
 
-// Read-only registers INHIBIT_REASON (0x58), MUTE_FEEDBACK (0x5C), REF_STATUS (0x68) and REF_ERROR (0x6C); see docs/REGISTER_MAP.md. It is a read
+// Read-only registers INHIBIT_REASON (0x58), MUTE_FEEDBACK (0x5C), REF_STATUS (0x68), REF_ERROR (0x6C) and LEVEL_CEILING (0x70); see docs/REGISTER_MAP.md. It is a read
 // port to put behind the control register bank. `clk` is the fixed register clock; the reference is measured in `meas_clk`,
 // derived from the OCXO. If the measurement stops answering (for example because `meas_clk` stopped), REF_STATUS and
 // REF_ERROR read 0: a stale value is never shown as good. Nothing here enables or disables anything.
@@ -33,6 +33,7 @@ module synwave_status_regs #(
     input  logic        cut_latched,        // CORTE_MEM
     input  logic        rf_permit_fb,       // RF_PERMIT_FB
     input  logic [31:0] inhibit_reason,     // from the emission gate, each bit on its own
+    input  logic [31:0] level_ceiling,      // the stored ceiling; it changes only while muted and disarmed
     input  logic [11:0] addr,
     output logic [31:0] rdata,              // one `clk` after `addr`
     output logic        hit,                // `addr` is one of the registers of this module
@@ -141,6 +142,20 @@ module synwave_status_regs #(
 
     // The bits of INHIBIT_REASON are independent: two flip-flops each.
     logic [31:0] reason_meta, reason_sync;
+    // A word, not independent bits: taken once it has been the same in two samples.
+    logic [31:0] ceiling_meta, ceiling_sync, ceiling_seen;
+    always_ff @(posedge clk) begin
+        if (!rst_n) begin
+            ceiling_meta <= 32'd0;
+            ceiling_sync <= 32'd0;
+            ceiling_seen <= 32'd0;
+        end else begin
+            ceiling_meta <= level_ceiling;
+            ceiling_sync <= ceiling_meta;
+            if (ceiling_meta == ceiling_sync) ceiling_seen <= ceiling_sync;
+        end
+    end
+
     always_ff @(posedge clk) begin
         if (!rst_n) begin
             reason_meta <= 32'd0;
@@ -151,7 +166,7 @@ module synwave_status_regs #(
         end
     end
 
-    assign hit = addr == 12'h058 || addr == 12'h05C || addr == 12'h068 || addr == 12'h06C;
+    assign hit = addr == 12'h058 || addr == 12'h05C || addr == 12'h068 || addr == 12'h06C || addr == 12'h070;
 
     always_ff @(posedge clk) begin
         if (!rst_n) rdata <= 32'd0;
@@ -161,6 +176,7 @@ module synwave_status_regs #(
                 12'h05C: rdata <= mute_feedback;
                 12'h068: rdata <= ref_status;
                 12'h06C: rdata <= ref_error;
+                12'h070: rdata <= ceiling_seen;
                 default: rdata <= 32'd0;
             endcase
         end

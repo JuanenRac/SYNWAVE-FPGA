@@ -6,11 +6,13 @@
 `timescale 1ns / 1ps
 
 // The blocks of the safety and host path joined: control register bank, read-only registers, inbound and outbound frame
-// mailboxes, DMA reader and its sample buffer, holdover back-up and emission gate. The samples of the DMA block feed
-// carrier 0. Three clocks: `bus_clk` (registers, frames, DMA), `clk` (samples) and `safe_clk` (watches and faults).
-// A frame can only open a session or disarm; arming, the transmit command, the ceiling and the levels are plain ports here,
-// for a message engine that is not part of this design. Factory values let nothing out: no emission permit, no ceiling,
-// every time of a unit at zero. Simulation only: no PCIe endpoint, no pins, not synthesised or timed.
+// mailboxes, message engine, DMA reader and its sample buffer, holdover back-up and emission gate. The samples of the DMA
+// block feed carrier 0. Three clocks: `bus_clk` (registers, frames, DMA), `clk` (samples) and `safe_clk` (watches and
+// faults). With `engine_enable` high the orders to arm, activate, change a level and clear a fault come as frames and
+// the plain ports of those orders are not used; with it low, the factory state, frames can only open a session, disarm,
+// read the state and set the ceiling. The plain load port stands for the committed configuration. Factory values let
+// nothing out: no emission permit, no ceiling, every time of a unit at zero. Simulation only: no PCIe endpoint, no pins,
+// not synthesised or timed.
 module synwave_top #(
     parameter int CHANNELS        = 4,
     parameter int RAMP_UP         = 700,
@@ -34,7 +36,10 @@ module synwave_top #(
     parameter int MAIL_WORDS      = 1040,
     parameter int MAIL_ADDR_W     = 11,
     parameter int MAIL_LENGTH     = 'h500,
-    parameter int MAIL_DOORBELL   = 'h501
+    parameter int MAIL_DOORBELL   = 'h501,
+    parameter int BUS_PER_MS      = 125_000,  // `bus_clk` cycles of one millisecond
+    parameter int ORDER_WAIT      = 1024,     // `bus_clk` cycles the guard has to answer an order
+    parameter int WATCHDOG_MS     = 0         // told to the host in HELLO_ACK
 ) (
     input  logic                     bus_clk,
     input  logic                     clk,
@@ -113,6 +118,8 @@ module synwave_top #(
     output logic [2:0]               dma_cause,
     output logic [31:0]              sample_gaps,
     // Permission and orders.
+    input  logic                     engine_enable,    // orders taken from frames; off by default
+    output logic [31:0]              replies_dropped,
     input  logic                     emission_permit,
     input  logic                     arm_order,
     input  logic                     tx_cmd,
@@ -164,8 +171,17 @@ module synwave_top #(
         .r_addr(rx_addr), .r_data(rx_data), .r_free(rx_free), .full(in_full)
     );
 
+    logic         msg_valid, engine_acting;
+    logic [15:0]  msg_refusal, msg_type;
+    logic [31:0]  msg_sequence, msg_transaction, msg_generation;
+    logic [63:0]  msg_boot;
+    logic [127:0] msg_words;
+
     synwave_host_rx #(.ADDR_W(MAIL_ADDR_W), .A_LENGTH(MAIL_LENGTH)) receiver (
         .clk(bus_clk), .rst_n(rst_n), .full(in_full), .r_addr(rx_addr), .r_data(rx_data), .r_free(rx_free),
+        .msg_valid(msg_valid), .msg_refusal(msg_refusal), .msg_type(msg_type), .msg_sequence(msg_sequence),
+        .msg_transaction(msg_transaction), .msg_boot(msg_boot), .msg_generation(msg_generation), .msg_words(msg_words),
+        .engine_acting(engine_acting),
         .disarm(rx_disarm), .session_start(rx_session), .frames_ok(frames_ok), .frames_refused(frames_refused),
         .frames_unhandled(frames_unhandled), .last_result(last_result)
     );
@@ -185,6 +201,11 @@ module synwave_top #(
         end
     end
 
+    // The orders come from the engine or from the plain ports, never from both.
+    logic eng_arm, eng_tx;
+    wire  arm_asked = engine_enable ? eng_arm : arm_order;
+    wire  tx_asked = engine_enable ? eng_tx : tx_cmd;
+
     logic [2:0] session_sync, disarm_sync;
     logic [1:0] order_sync;
     logic       disarm_hold;
@@ -203,12 +224,12 @@ module synwave_top #(
             disarm_hold <= 1'b0;
         end else begin
             disarm_sync <= {disarm_sync[1:0], disarm_toggle};
-            order_sync <= {order_sync[0], arm_order};
+            order_sync <= {order_sync[0], arm_asked};
             if (disarm_sync[2] ^ disarm_sync[1]) disarm_hold <= 1'b1;
             else if (!order_sync[1]) disarm_hold <= 1'b0;
         end
     end
-    wire armed = arm_order & ~disarm_hold;
+    wire armed = arm_asked & ~disarm_hold;
 
     // ------------------------------------------------------------------------------------------------ registers
     logic [31:0] heartbeat_bus, heartbeat_safe;
@@ -231,11 +252,12 @@ module synwave_top #(
         .bus_rst_n(cfg_rst_n), .bus_word(heartbeat_safe), .valid(heartbeat_valid)
     );
 
-    logic ref_valid;
+    logic        ref_valid;
+    logic [31:0] ceiling;          // the stored ceiling, from the gate
     synwave_status_regs #(.MEAS_CLK_HZ(MEAS_CLK_HZ), .GATE_PERIODS(GATE_PERIODS), .SETTLE_CYCLES(SETTLE_CYCLES)) status (
         .clk(bus_clk), .rst_n(rst_n), .meas_clk(meas_clk), .meas_rst_n(cfg_rst_n), .ref10m_in(ref10m_in),
         .pps_in(pps_in), .mute_requested(~tx_enable), .mute_fb(mute_fb), .detector_ready(fb_valid), .loop_ok(loop_ok),
-        .cut_latched(cut_latched), .rf_permit_fb(permit_fb), .inhibit_reason(inhibit_reason), .addr(st_addr),
+        .cut_latched(cut_latched), .rf_permit_fb(permit_fb), .inhibit_reason(inhibit_reason), .level_ceiling(ceiling), .addr(st_addr),
         .rdata(st_rdata), .hit(), .ref_valid(ref_valid)
     );
     assign ref_alarm = ~ref_valid;
@@ -292,7 +314,14 @@ module synwave_top #(
     );
 
     // ------------------------------------------------------------------------------------------------ gate
-    logic       mute_blind;
+    logic        mute_blind, over_ceiling, ceiling_done, load_done;
+    logic [1:0]  ceiling_result;
+    // What the order bridge puts into the gate.
+    logic                    g_ceiling_req, g_load_req, br_mute_ack, br_clear_req;
+    logic [31:0]             g_ceiling_value, g_load_sum, br_clear_event;
+    logic [CHANNELS*32-1:0]  g_load_gain;
+    logic [CHANNELS-1:0]     g_load_active;
+    logic [12:0]             br_clear_bits;
     logic [4:0] first_cause;
     synwave_rf_gate #(
         .CHANNELS(CHANNELS), .RAMP_UP(RAMP_UP), .RAMP_DOWN(RAMP_DOWN), .HEARTBEAT_LIMIT(HEARTBEAT_LIMIT),
@@ -300,15 +329,18 @@ module synwave_top #(
         .MUTE_DEADLINE(MUTE_DEADLINE), .BLIND_LIMIT(BLIND_LIMIT)
     ) gate (
         .clk(clk), .safe_clk(safe_clk), .cfg_rst_n(cfg_rst_n), .rst_n(rst_n), .emission_permit(emission_permit),
-        .armed(armed), .tx_cmd(tx_cmd), .interlock_closed(interlock_closed), .clock_locked(clock_locked),
+        .armed(armed), .tx_cmd(tx_asked), .interlock_closed(interlock_closed), .clock_locked(clock_locked),
         .link_up(link_up), .dac_ready(dac_ready), .temp_ok(temp_ok), .external_inhibit(external_inhibit),
         .ref_missing(ref_missing), .feeding(feeding), .session_start(session_pulse), .heartbeat(heartbeat_safe),
-        .mute_fb(mute_fb), .permit_fb(permit_fb), .fb_valid(fb_valid), .mute_ack(mute_ack),
-        .ceiling_req(ceiling_req), .ceiling_value(ceiling_value), .ceiling_done(), .ceiling_result(), .ceiling(),
-        .load_req(load_req), .load_sum_gain(load_sum_gain), .load_gain(load_gain), .load_active(load_active),
-        .load_done(), .load_result(load_result), .over_ceiling(), .in_valid(1'b1),
+        .mute_fb(mute_fb), .permit_fb(permit_fb), .fb_valid(fb_valid), .mute_ack(mute_ack | br_mute_ack),
+        .ceiling_req(g_ceiling_req), .ceiling_value(g_ceiling_value), .ceiling_done(ceiling_done),
+        .ceiling_result(ceiling_result), .ceiling(ceiling), .load_req(g_load_req), .load_sum_gain(g_load_sum),
+        .load_gain(g_load_gain), .load_active(g_load_active), .load_done(load_done), .load_result(load_result),
+        .over_ceiling(over_ceiling), .in_valid(1'b1),
         .in_i({{((CHANNELS-1)*16){1'b0}}, play_i}), .in_q({{((CHANNELS-1)*16){1'b0}}, play_q}), .out_valid(out_valid), .out_i(out_i),
-        .out_q(out_q), .clear_req(clear_req), .clear_bits(clear_bits), .clear_event(clear_event),
+        .out_q(out_q), .clear_req(engine_enable ? br_clear_req : clear_req),
+        .clear_bits(engine_enable ? br_clear_bits : clear_bits),
+        .clear_event(engine_enable ? br_clear_event : clear_event),
         .clear_done(clear_done), .clear_result(clear_result), .fault_latched(fault_latched),
         .fault_events(fault_events), .first_cause(first_cause), .tx_enable(tx_enable), .armed_state(armed_state),
         .mute_blind(mute_blind), .inhibit_reason(inhibit_reason), .clock_beat(clock_beat)
@@ -350,13 +382,22 @@ module synwave_top #(
     );
     assign latched_bus = fault_bus[12:0];
 
-    logic                   ev_w_en;
-    logic [MAIL_ADDR_W-1:0] ev_w_addr;
-    logic [31:0]            ev_w_data;
+    logic                   ev_w_en, ev_wants, ev_taken, rp_w_en, rp_owning, rp_taken;
+    logic [MAIL_ADDR_W-1:0] ev_w_addr, rp_w_addr;
+    logic [31:0]            ev_w_data, rp_w_data;
+
+    // One number for every frame to the host, replies and events alike.
+    logic [31:0] frames_sent;
+    wire  [31:0] sequence_next = frames_sent + 32'd1;
+    always_ff @(posedge bus_clk) begin
+        if (!rst_n) frames_sent <= 32'd0;
+        else if (ev_taken || rp_taken) frames_sent <= sequence_next;
+    end
 
     synwave_fault_events #(.ADDR_W(MAIL_ADDR_W), .A_LENGTH(MAIL_LENGTH), .A_DOORBELL(MAIL_DOORBELL)) events (
         .clk(bus_clk), .rst_n(rst_n), .latched(latched_bus), .mute_blind(fault_bus[13]),
         .event_count(fault_bus[45:14]), .event_us(fault_bus[109:46]), .boot_id(boot_id), .generation(generation),
+        .hold(rp_owning), .wants(ev_wants), .sequence_next(sequence_next), .sequence_taken(ev_taken),
         .full(out_full), .w_en(ev_w_en), .w_addr(ev_w_addr), .w_data(ev_w_data)
     );
 
@@ -364,7 +405,74 @@ module synwave_top #(
         .WORDS(MAIL_WORDS), .ADDR_W(MAIL_ADDR_W), .MIN_BYTES(4), .A_LENGTH(MAIL_LENGTH), .A_DOORBELL(MAIL_DOORBELL),
         .A_COUNT(MAIL_DOORBELL + 1), .A_REFUSED(MAIL_DOORBELL + 2)
     ) outbound (
-        .clk(bus_clk), .rst_n(rst_n), .w_en(ev_w_en), .w_addr(ev_w_addr), .w_data(ev_w_data), .w_strb(4'hF),
+        .clk(bus_clk), .rst_n(rst_n), .w_en(ev_w_en | rp_w_en), .w_addr(rp_owning ? rp_w_addr : ev_w_addr),
+        .w_data(rp_owning ? rp_w_data : ev_w_data), .w_strb(4'hF),
         .r_addr(out_r_addr), .r_data(out_r_data), .r_free(out_r_free), .full(out_full)
+    );
+
+    // ------------------------------------------------------------------------------------------------ message engine
+    // State of the gate in the bus clock: independent bits, two flip-flops each.
+    logic [35:0] state_meta, state_sync;
+    logic [31:0] uptime_s;
+    always_ff @(posedge bus_clk) begin
+        if (!rst_n) begin
+            state_meta <= 36'd0;
+            state_sync <= 36'd0;
+        end else begin
+            state_meta <= {mute_fb & fb_valid, over_ceiling, tx_enable, armed_state, inhibit_reason};
+            state_sync <= state_meta;
+        end
+    end
+    always_ff @(posedge bus_clk or negedge cfg_rst_n) begin
+        if (!cfg_rst_n) uptime_s <= 32'd0;
+        else if (tick_1s) uptime_s <= uptime_s + 32'd1;
+    end
+
+    logic                   ceiling_go, ceiling_answer, level_go, level_answer, clear_go, clear_answer, clear_muted;
+    logic [31:0]            order_ceiling, ceiling_stored, order_level, order_bits, order_event, committed_sum;
+    logic [1:0]             order_ceiling_result, order_level_result, order_clear_result;
+    logic [7:0]             order_channel;
+    logic [CHANNELS*32-1:0] committed_gain;
+    logic [CHANNELS-1:0]    committed_active;
+    logic [12:0]            clear_left;
+
+    synwave_msg_engine #(
+        .ADDR_W(MAIL_ADDR_W), .A_LENGTH(MAIL_LENGTH), .A_DOORBELL(MAIL_DOORBELL), .CHANNELS(CHANNELS),
+        .BUS_PER_MS(BUS_PER_MS), .ORDER_WAIT(ORDER_WAIT), .WATCHDOG_MS(WATCHDOG_MS)
+    ) engine (
+        .clk(bus_clk), .rst_n(rst_n), .engine_enable(engine_enable), .msg_valid(msg_valid),
+        .msg_refusal(msg_refusal), .msg_type(msg_type), .msg_sequence(msg_sequence),
+        .msg_transaction(msg_transaction), .msg_boot(msg_boot), .msg_generation(msg_generation),
+        .msg_words(msg_words), .acting(engine_acting), .boot_id(boot_id), .generation(generation),
+        .armed_state(state_sync[32]), .tx_enable(state_sync[33]), .inhibit_reason(state_sync[31:0]),
+        .over_ceiling(state_sync[34]), .muted(state_sync[35]), .fault_latched(latched_bus), .uptime_s(uptime_s),
+        .arm_order(eng_arm), .tx_order(eng_tx), .ceiling_go(ceiling_go), .ceiling_value(order_ceiling),
+        .ceiling_answer(ceiling_answer), .ceiling_result(order_ceiling_result), .ceiling_stored(ceiling_stored),
+        .level_go(level_go), .level_channel(order_channel), .level_gain(order_level), .level_answer(level_answer),
+        .level_result(order_level_result), .committed_sum(committed_sum), .committed_gain(committed_gain),
+        .committed_active(committed_active), .clear_go(clear_go), .clear_bits(order_bits),
+        .clear_event(order_event), .clear_answer(clear_answer), .clear_result(order_clear_result),
+        .clear_muted(clear_muted), .clear_left(clear_left), .full(out_full), .others_want(ev_wants),
+        .owning(rp_owning), .w_en(rp_w_en), .w_addr(rp_w_addr), .w_data(rp_w_data), .sequence_next(sequence_next),
+        .sequence_taken(rp_taken), .replies_dropped(replies_dropped)
+    );
+
+    synwave_order_bridge #(.CHANNELS(CHANNELS)) bridge (
+        .bus_clk(bus_clk), .clk(clk), .safe_clk(safe_clk), .cfg_rst_n(cfg_rst_n), .ceiling_go(ceiling_go),
+        .ceiling_value(order_ceiling), .ceiling_answer(ceiling_answer), .ceiling_result(order_ceiling_result),
+        .ceiling_stored(ceiling_stored), .level_go(level_go), .level_channel(order_channel), .level_gain(order_level),
+        .level_answer(level_answer), .level_result(order_level_result), .committed_sum(committed_sum),
+        .committed_gain(committed_gain), .committed_active(committed_active), .clear_go(clear_go),
+        .clear_bits(order_bits), .clear_event(order_event), .clear_answer(clear_answer),
+        .clear_result(order_clear_result), .clear_muted(clear_muted), .clear_left(clear_left),
+        .port_ceiling_req(ceiling_req), .port_ceiling_value(ceiling_value), .port_load_req(load_req),
+        .port_load_sum(load_sum_gain), .port_load_gain(load_gain), .port_load_active(load_active),
+        .gate_ceiling_req(g_ceiling_req), .gate_ceiling_value(g_ceiling_value), .gate_ceiling_done(ceiling_done),
+        .gate_ceiling_result(ceiling_result), .gate_ceiling(ceiling), .gate_load_req(g_load_req),
+        .gate_load_sum(g_load_sum), .gate_load_gain(g_load_gain), .gate_load_active(g_load_active),
+        .gate_load_done(load_done), .gate_load_result(load_result), .mute_fb(mute_fb), .fb_valid(fb_valid),
+        .gate_mute_ack(br_mute_ack), .gate_clear_req(br_clear_req), .gate_clear_bits(br_clear_bits),
+        .gate_clear_event(br_clear_event), .gate_clear_done(clear_done), .gate_clear_result(clear_result),
+        .gate_fault_latched(fault_latched)
     );
 endmodule

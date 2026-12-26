@@ -25,7 +25,7 @@ module synwave_status_regs_tb;
     logic [31:0] rdata;
     logic        hit;
     logic [31:0] value;
-    logic [31:0] inhibit_reason = 32'd0;
+    logic [31:0] inhibit_reason = 32'd0, level_ceiling = 32'd0;
     logic        ref_valid;
     logic [31:0] aged_rdata;
     logic [15:0] age_first;
@@ -35,7 +35,7 @@ module synwave_status_regs_tb;
     ) dut (
         .clk(clk), .rst_n(rst_n), .meas_clk(meas_clk), .meas_rst_n(meas_rst_n), .ref10m_in(ref10m), .pps_in(pps),
         .mute_requested(mute_requested), .mute_fb(mute_fb), .detector_ready(detector_ready), .loop_ok(loop_ok),
-        .cut_latched(cut_latched), .rf_permit_fb(rf_permit_fb), .inhibit_reason(inhibit_reason), .addr(addr), .rdata(rdata), .hit(hit),
+        .cut_latched(cut_latched), .rf_permit_fb(rf_permit_fb), .inhibit_reason(inhibit_reason), .level_ceiling(level_ceiling), .addr(addr), .rdata(rdata), .hit(hit),
         .ref_valid(ref_valid)
     );
 
@@ -46,7 +46,7 @@ module synwave_status_regs_tb;
     ) aged (
         .clk(clk), .rst_n(rst_n), .meas_clk(meas_clk), .meas_rst_n(meas_rst_n), .ref10m_in(ref10m), .pps_in(pps),
         .mute_requested(mute_requested), .mute_fb(mute_fb), .detector_ready(detector_ready), .loop_ok(loop_ok),
-        .cut_latched(cut_latched), .rf_permit_fb(rf_permit_fb), .inhibit_reason(32'd0), .addr(addr),
+        .cut_latched(cut_latched), .rf_permit_fb(rf_permit_fb), .inhibit_reason(32'd0), .level_ceiling(32'd0), .addr(addr),
         .rdata(aged_rdata), .hit(), .ref_valid()
     );
 
@@ -129,6 +129,12 @@ module synwave_status_regs_tb;
         inhibit_reason = 32'h0000_0A41;
         repeat (4) @(negedge clk);
         expect_reg(12'h058, 32'h0000_0A41, "inhibit reason");
+
+        // LEVEL_CEILING is read through, and only reads.
+        expect_reg(12'h070, 32'd0, "no ceiling");
+        level_ceiling = 32'h8000_0000;
+        repeat (6) @(negedge clk);
+        expect_reg(12'h070, 32'h8000_0000, "level ceiling");
 
         ref_period = 99.990;
         two_gates;
